@@ -14,8 +14,8 @@ const ItemPedido = database.define(
       type: sequelize.INTEGER,
       allowNull: false,
       references: {
-        model: "Pedidos", // Certifique-se de que o nome do modelo está correto
-        key: "id",
+        model: "pedidos",
+        key: "ID",
       },
       onDelete: "CASCADE",
     },

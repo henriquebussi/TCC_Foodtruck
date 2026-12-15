@@ -23,25 +23,39 @@ O projeto está dividido em duas partes principais:
   - Navegação entre páginas.
 - **Localização**: Diretório `Frontend/`.
 
-## Pré-requisitos
+## Instalação local
 
-Certifique-se de ter as seguintes ferramentas instaladas:
-- Node.js
-- MySQL
-- Gerenciador de pacotes (npm ou yarn)
+Use Node.js 22 com npm e Docker com o plugin Docker Compose.
 
+Na raiz do repositório, instale as dependências e crie o arquivo de configuração se ele ainda não existir.
 
-ESSE SITE UTILIZA .env
-`
-MYSQL_HOST= *localhost, padrão=127.0.0.1*
+```bash
+npm --prefix Backend ci
+npm --prefix Frontend ci
+test -f Backend/.env || cp Backend/.env.example Backend/.env
+```
 
-MYSQL_PORT= *porta do mysql padrão=3306*
+Preencha `MYSQL_PASSWORD`, `MARIADB_ROOT_PASSWORD` e `JWT_SECRET` em `Backend/.env` com valores distintos. Gere cada valor, por exemplo, com `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
 
-MYSQL_USER= *usuario do mysql*
+## Como rodar
 
-MYSQL_PASSWORD= *senha do mysql*
+Inicie o MariaDB 11.4 e aguarde a verificação de saúde.
 
-MYSQL_DATABASE= *nome da database padrão=foodtruck*
+```bash
+docker compose --env-file Backend/.env up -d --wait db
+```
 
-JWT_SECRET= *Sua Chave Secreta para Criptografar*
-`
+O banco fica disponível em `127.0.0.1:33306` por padrão. O volume `db_data` preserva os dados entre reinicializações. Para parar o banco mantendo o volume, execute `docker compose --env-file Backend/.env stop db`.
+
+Em um terminal aberto na raiz do projeto, inicie o backend. Ele cria as tabelas na ordem das dependências antes de liberar a API em [localhost:3001](http://localhost:3001).
+
+```bash
+cd Backend
+node server.js
+```
+
+Em outro terminal aberto na raiz, inicie o frontend e abra [localhost:5173](http://localhost:5173).
+
+```bash
+npm --prefix Frontend run dev
+```
