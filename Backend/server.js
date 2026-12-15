@@ -11,12 +11,14 @@ app.use(routes);
 
 
 
-await database.sync();
-
-
 app.get('/', (req, res) => {
     res.json({ message: 'Backend: FUNCIONANDO' });
   });
   
 
-app.listen(3001, () => console.log('servidor rodando na porta 3001'));
+if (process.env.VERCEL !== '1') {
+  await database.sync();
+  app.listen(3001, () => console.log('servidor rodando na porta 3001'));
+}
+
+export default app;

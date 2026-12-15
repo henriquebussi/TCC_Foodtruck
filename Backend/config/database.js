@@ -14,6 +14,9 @@ const database = new Sequelize(
     host: process.env.MYSQL_HOST,
     port: process.env.MYSQL_PORT,
     timezone: "-03:00",
+    dialectOptions: {
+      ssl: process.env.MYSQL_SSL === "true" ? { rejectUnauthorized: true } : undefined,
+    },
   }
   
 );

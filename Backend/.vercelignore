@@ -1,0 +1,4 @@
+.env
+.env.*
+database.mwb
+test.rest
