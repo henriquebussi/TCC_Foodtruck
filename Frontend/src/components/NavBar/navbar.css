@@ -179,30 +179,33 @@
 
 @media (max-width: 748px) {
   .header {
-    padding: 4px 2vw;
-    min-height: 40px;
-    height: 44px;
+    padding: 4px 10px;
+    min-height: 44px;
+    height: 48px;
   }
 
   .logo {
-    width: 56px;
+    width: 48px;
     min-width: 32px;
-    max-width: 64px;
+    max-width: 56px;
+    margin-top: 32px;
   }
 
   .nav-links {
-    gap: 6px;
+    gap: 4px 8px;
+    margin-top: 0;
+    padding: 0 4px;
   }
 
   .nav-link-header {
-    font-size: 0.8rem;
+    font-size: clamp(0.68rem, 2.7vw, 0.85rem);
     margin: 0 1px;
   }
 
   .perfil {
-    width: 22px;
-    height: 22px;
-    margin-left: 2px;
+    width: 24px;
+    height: 24px;
+    margin-left: 6px;
   }
 }
 
@@ -255,4 +258,24 @@
 .btn-cancel-logout:hover {
   background-color: #e0a800; /* Cor mais escura no hover */
   transform: scale(1.05); /* Leve aumento no hover */
+}
+
+.badge-carrinho {
+  display: inline-block;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #B42625;
+  color: #fff;
+  font-size: 0.7rem;
+  line-height: 18px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+@media (max-width: 748px) {
+  .nav-links.equipe .nav-link-header { font-size: clamp(0.6rem, 2.5vw, 0.8rem); }
+  .badge-carrinho { min-width: 16px; height: 16px; line-height: 16px; font-size: 0.65rem; margin-left: 2px; padding: 0 4px; }
 }

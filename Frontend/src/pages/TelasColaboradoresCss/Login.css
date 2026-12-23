@@ -121,10 +121,14 @@
     }
 
     .input-login,
-    .input-senha,
-    .botao-login {
+    .input-senha {
         font-size: 0.9rem;
         padding: 0.7rem 2.2rem 0.7rem 0.7rem;
+    }
+
+    .botao-login {
+        font-size: 0.95rem;
+        padding: 0.75rem;
     }
 
     .botao-visualizar-senha {

@@ -1,36 +1,27 @@
-body,
-html {
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    overflow-x: hidden;
-    overflow-x: hidden;
-}
-
 .quem_somos {
     position: relative;
-    height: 50vw;
+    min-height: clamp(280px, 44vw, 620px);
+    height: auto;
     display: flex;
-    align-items: center;
+    align-items: stretch;
     justify-content: space-between;
     background-color: var(--vermelho);
     z-index: 1;
-    padding: 0;
+    padding: 70px 0 0 0;
     margin: 0;
-    padding: 0;
-    margin: 0;
+    overflow: hidden;
 }
 
 .boas_vindas_img {
     width: 55%;
-    height: 100%;
-    background-image: url('https://ww3.ms.senac.br/Portals/0/Noticias/2024/5/Anexo_133598502971828652.jpeg?w=1920');
+    min-height: clamp(240px, 40vw, 560px);
+    background-image: url('../../assets/inicialcolaboradores/equipe.jpg');
     background-repeat: no-repeat;
     background-size: cover;
+    background-position: center;
     display: flex;
-    align-items: center;
-    justify-content: end;
+    align-items: stretch;
+    justify-content: flex-end;
 }
 
 .boas_vindas_img .img_overlay {
@@ -80,13 +71,6 @@ html {
     padding-right: 40px;
 }
 
-.quem_somos_texto h2 {
-    font-size: 2.5vw;
-    color: #FFBA21;
-    text-transform: uppercase;
-    margin-bottom: 10px;
-}
-
 .texto_empresa p {
     font-size: 1.5vw;
     line-height: 1.3;
@@ -130,42 +114,27 @@ html {
     flex: 1;
 }
 
-.contato h2,
-.localizacao h2, 
-.horario h2 {
-    text-align: center;
-    font-size: 1.2vw;
-    font-weight: bold;
-    color: #ffc107;
-}
-
-.contato_item {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    font-size: 1vw;
-}
-
-.contato_item img {
-    width: 5%;
-    height: auto;
-}
- 
-.localizacao {
-    flex: 1;
-    text-align: center;
-}
-
-.mapa_container img {
-    width: 15vw;
-    width: 15vw;
-    max-width: 30vw;
-    border-radius: 20px;
-}
-
 /* Responsivo */
 @media (max-width: 768px) {
+    .quem_somos {
+        flex-direction: column;
+        padding-top: 44px;
+        min-height: auto;
+    }
+
+    .boas_vindas_img {
+        width: 100%;
+        min-height: 200px;
+        height: 200px;
+        align-items: flex-end;
+    }
+
+    .boas_vindas_img .img_overlay {
+        width: 100%;
+        height: 50%;
+        background: linear-gradient(to bottom, transparent, var(--vermelho));
+    }
+
     .appbar {
         flex-direction: column;
         align-items: center;
@@ -174,6 +143,145 @@ html {
     }
 
     .imagem-equipe {
-        width: 50vw;
+        width: min(100%, 380px);
+    }
+}
+
+/* Painel operacional da equipe */
+.banner-colab {
+    min-height: clamp(200px, 24vw, 340px);
+}
+
+.banner-colab .boas_vindas_img {
+    min-height: clamp(160px, 22vw, 320px);
+}
+
+.painel-dia {
+    padding: 2rem 6% 3rem;
+    color: white;
+    font-family: 'Belanosima', sans-serif;
+    text-align: center;
+}
+
+.painel-dia h2,
+.painel-dia h3 {
+    color: #ffba21;
+    margin: 1.5rem 0 1rem;
+}
+
+.painel-erro {
+    color: #ffba21;
+}
+
+.cards-resumo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1rem;
+}
+
+.card-resumo {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 1.1rem 1rem;
+    background: #141c1e;
+    border: 2px solid #f2b705;
+    border-radius: 12px;
+    color: white;
+    text-decoration: none;
+    transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.card-resumo:hover {
+    transform: translateY(-3px);
+    background: #1d282b;
+}
+
+.card-resumo-titulo {
+    font-size: 1rem;
+}
+
+.card-resumo-valor {
+    font-size: 2.1rem;
+    color: #ffba21;
+    line-height: 1.1;
+}
+
+.card-resumo-legenda {
+    font-size: 0.85rem;
+    color: #bbb;
+}
+
+.painel-alertas {
+    margin-top: 1.5rem;
+    padding: 1rem;
+    border: 2px solid #b42625;
+    border-radius: 12px;
+    background: #141c1e;
+}
+
+.painel-alertas h3 {
+    margin-top: 0;
+}
+
+.painel-alertas ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.painel-alertas li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.selo-estoque {
+    display: inline-block;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    background: #ffba21;
+    color: #141c1e;
+}
+
+.selo-estoque.vencido,
+.selo-estoque.zerado {
+    background: #b42625;
+    color: #fff;
+}
+
+.atalhos {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.8rem;
+}
+
+.atalhos a {
+    padding: 0.7rem 1.4rem;
+    background: #b42625;
+    color: white;
+    border-radius: 0.6rem;
+    text-decoration: none;
+    font-size: 1.05rem;
+}
+
+.atalhos a:hover {
+    background: #8e1d1d;
+}
+
+@media (max-width: 768px) {
+    .banner-colab {
+        min-height: auto;
+    }
+
+    .banner-colab .boas_vindas_img {
+        min-height: 150px;
+        height: 150px;
     }
 }

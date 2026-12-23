@@ -1,108 +1,107 @@
+import database from "../config/database.js";
 import ItemPedido from "../models/ItemPedido.js";
 import ItemCardapio from "../models/ItemCardapio.js";
 import Pedidos from "../models/Pedidos.js";
+import { field, positiveInt, requireThat } from "../http.js";
 
-export const postItemPedido = async (req, res) => {
-    try {
-        console.log("Requisição recebida no postItemPedido:", req.body); // Log dos dados recebidos
-        const { id_pedido, id_item_do_cardapio, quantidade, observacao } = req.body;
+export const cents = (value) => Math.round(Number(value) * 100);
 
-        // Validação de campos obrigatórios
-        if (!id_pedido || !id_item_do_cardapio || !quantidade) {
-            console.error("Dados ausentes ou inválidos:", req.body);
-            return res.status(400).json({ error: "Todos os campos obrigatórios devem ser preenchidos." });
-        }
+export function money(value) {
+  requireThat(value >= 0 && value <= 9999999999, "Valor fora dos limites do pedido.");
+  return (value / 100).toFixed(2);
+}
 
-        // Verifique se o item do cardápio existe
-        const item = await ItemCardapio.findByPk(id_item_do_cardapio);
-        if (!item) {
-            console.error("Item do cardápio não encontrado:", id_item_do_cardapio);
-            return res.status(404).json({ error: "Item do cardápio não encontrado." });
-        }
+export async function calcularItens(itens, transaction) {
+  requireThat(Array.isArray(itens) && itens.length && itens.length <= 100, "Informe de 1 a 100 itens.");
+  const ids = itens.map((item) => positiveInt(item?.id_item_do_cardapio));
+  const produtos = await ItemCardapio.findAll({
+    where: { id: ids },
+    transaction,
+    lock: transaction.LOCK.SHARE,
+  });
+  return itens.map((item, index) => {
+    const produto = produtos.find((p) => p.id === ids[index]);
+    requireThat(
+      produto?.disponibilidade === "disponível" && cents(produto.preco) > 0,
+      "Produto indisponível. Confira o cardápio.",
+      409,
+    );
+    const quantidade = positiveInt(item.quantidade, 99);
+    return {
+      id_item_do_cardapio: produto.id,
+      quantidade,
+      preco_unitario: produto.preco,
+      subtotal: money(cents(produto.preco) * quantidade),
+      observacao: item.observacao ? field(item.observacao, 255, "observação") : null,
+    };
+  });
+}
 
-        const preco_unitario = item.preco;
-        const subtotal = preco_unitario * quantidade;
+async function mesaAberta(id, transaction) {
+  const pedido = await Pedidos.findByPk(id, { transaction, lock: true });
+  requireThat(pedido, "Pedido não encontrado.", 404);
+  requireThat(
+    pedido.tipo_pedido === "comer no local" && pedido.Status === "em preparação",
+    "Apenas comandas abertas podem ser alteradas.",
+    409,
+  );
+  return pedido;
+}
 
-        // Verifique se o pedido existe
-        const pedido = await Pedidos.findByPk(id_pedido);
-        if (!pedido) {
-            console.error("Pedido não encontrado:", id_pedido);
-            return res.status(404).json({ error: "Pedido não encontrado." });
-        }
+export async function postItemPedido(req, res) {
+  const item = await database.transaction(async (transaction) => {
+    const pedido = await mesaAberta(positiveInt(req.body.id_pedido), transaction);
+    const [linha] = await calcularItens([req.body], transaction);
+    const existente = await ItemPedido.findOne({
+      where: {
+        id_pedido: pedido.ID,
+        id_item_do_cardapio: linha.id_item_do_cardapio,
+        preco_unitario: linha.preco_unitario,
+        observacao: linha.observacao,
+      },
+      transaction,
+    });
+    const novo = existente
+      ? await existente.update(
+          {
+            quantidade: positiveInt(existente.quantidade + linha.quantidade, 99),
+            subtotal: money(cents(existente.subtotal) + cents(linha.subtotal)),
+          },
+          { transaction },
+        )
+      : await ItemPedido.create({ ...linha, id_pedido: pedido.ID }, { transaction });
+    await pedido.update({ Total: money(cents(pedido.Total) + cents(linha.subtotal)) }, { transaction });
+    return novo;
+  });
+  res.status(201).json(item);
+}
 
-        // Crie o item do pedido
-        const novoItemPedido = await ItemPedido.create({
-            id_pedido,
-            id_item_do_cardapio,
-            quantidade,
-            preco_unitario,
-            subtotal,
-            observacao,
-        });
+export async function deleteItemPedido(req, res) {
+  const id = positiveInt(req.body.id);
+  await database.transaction(async (transaction) => {
+    const ref = await ItemPedido.findByPk(id, { transaction });
+    requireThat(ref, "Item não encontrado.", 404);
+    const pedido = await mesaAberta(ref.id_pedido, transaction);
+    const item = await ItemPedido.findByPk(id, { transaction, lock: true });
+    requireThat(item, "Item não encontrado.", 404);
+    const reduzir = req.body.unidade === true && item.quantidade > 1;
+    const total = cents(pedido.Total) - cents(reduzir ? item.preco_unitario : item.subtotal);
+    requireThat(total > 0, "Para remover o último item, cancele a comanda.", 409);
+    if (reduzir)
+      await item.update(
+        {
+          quantidade: item.quantidade - 1,
+          subtotal: money(cents(item.subtotal) - cents(item.preco_unitario)),
+        },
+        { transaction },
+      );
+    else await item.destroy({ transaction });
+    await pedido.update({ Total: money(total) }, { transaction });
+  });
+  res.sendStatus(204);
+}
 
-        pedido.Total = parseFloat(pedido.Total) + subtotal;
-        await pedido.save();
-
-        console.log("Item do pedido criado com sucesso:", novoItemPedido);
-        return res.status(201).json(novoItemPedido);
-    } catch (error) {
-        console.error("Erro ao adicionar item ao pedido:", error);
-        return res.status(500).json({ error: "Erro interno do servidor." });
-    }
-}; // Adicionar Item ao Pedido
-
-
-export const deleteItemPedido = async (req, res) => {
-    try {
-        const { id } = req.body;
-
-        if (!id) {
-            return res.status(400).json({ error: "ID do item é obrigatório." });
-        }
-
-        const item = await ItemPedido.findByPk(id);
-
-        if (!item) {
-            return res.status(404).json({ error: "Item do Pedido não encontrado." });
-        }
-
-        await item.destroy();
-
-        return res.status(200).json({ message: "Item do Pedido deletado com sucesso!" });
-    } catch (error) {
-        console.error("Erro ao deletar item do Pedido:", error);
-        return res.status(500).json({ error: "Erro interno do servidor." });
-    }
-}; // Deletar Item do Pedido
-
-export const getItemPedidoByPedido = async (req, res) => {
-    try {
-        const { id_pedido } = req.body;
-        let whereCondition = {};
-        if (id_pedido) {
-            whereCondition.id_pedido = id_pedido;
-        }
-
-        const itemPedido = await ItemPedido.findAll({ where: whereCondition });
-        res.json(itemPedido);
-    } catch (error) {
-        console.error("Erro ao buscar item do pedido:", error);
-        res.status(500).json({ error: "Erro ao buscar item do pedido" });
-    }
-}; 
-
-export const getPedidos = async (req, res) => {
-    try {
-        const { id_pedido } = req.body;
-        let whereCondition = {};
-        if (id_pedido) {
-            whereCondition.id_pedido = id_pedido;
-        }
-
-        const pedidos = await Pedidos.findAll({ where: whereCondition });
-        res.json(pedidos);
-    } catch (error) {
-        console.error("Erro ao buscar pedidos:", error);
-        res.status(500).json({ error: "Erro ao buscar pedidos" });
-    }
+export async function getItemPedidoByPedido(req, res) {
+  const id_pedido = positiveInt(req.query.id_pedido);
+  res.json(await ItemPedido.findAll({ where: { id_pedido } }));
 }

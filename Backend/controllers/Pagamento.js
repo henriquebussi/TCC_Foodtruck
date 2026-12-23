@@ -1,265 +1,106 @@
-import { MercadoPagoConfig, Preference, Payment } from "mercadopago";
-import dotenv from "dotenv";
-import ItemCardapio from "../models/ItemCardapio.js";
-import ItemPedido from "../models/ItemPedido.js";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import Pedidos from "../models/Pedidos.js";
+import { requireThat } from "../http.js";
+import { cents } from "./ItemPedido.js";
 
-dotenv.config();
+const env = process.env;
 
-const client = new MercadoPagoConfig({
-  accessToken: process.env.MERCADO_PAGO_ACCESS_TOKEN,
-  options: { timeout: 5000 },
-});
+export function online() {
+  return Boolean(
+    env.MERCADO_PAGO_ACCESS_TOKEN &&
+    env.MERCADO_PAGO_WEBHOOK_SECRET &&
+    /^https:\/\/[^/]+\/?$/.test(env.APP_URL),
+  );
+}
 
-// Função para criar preferência de pagamento PIX
-export const pagamentoPix = async (req, res) => {
+async function mercadoPago(path, body) {
   try {
-    const { items, total, pedido_id, dados_cliente } = req.body;
-
-    // Validação dos dados recebidos
-    if (!items || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: "Items são obrigatórios" });
-    }
-
-    if (!total || total <= 0) {
-      return res.status(400).json({ error: "Total deve ser maior que zero" });
-    }
-
-    // Buscar detalhes dos itens no banco de dados
-    const itemsCompletos = await Promise.all(
-      items.map(async (item) => {
-        const itemCardapio = await ItemCardapio.findByPk(item.id);
-        if (!itemCardapio) {
-          throw new Error(`Item com ID ${item.id} não encontrado`);
-        }
-        return {
-          id: itemCardapio.id.toString(),
-          title: itemCardapio.nome,
-          quantity: item.quantidade,
-          currency_id: 'BRL',
-          unit_price: parseFloat(itemCardapio.preco),
-          description: itemCardapio.descricao,
-        };
-      })
-    );
-
-    const preference = new Preference(client);
-
-    const body = {
-      items: itemsCompletos,
-      payer: {
-        name: dados_cliente?.nome || "Cliente",
-        email: dados_cliente?.email || "cliente@exemplo.com",
-        phone: {
-          area_code: dados_cliente?.ddd || "11",
-          number: dados_cliente?.telefone || "999999999"
-        },
-        address: {
-          street_name: dados_cliente?.rua || "",
-          street_number: parseInt(dados_cliente?.numero) || 0,
-          zip_code: dados_cliente?.cep?.replace(/\D/g, "") || ""
-        }
+    const response = await fetch("https://api.mercadopago.com" + path, {
+      method: body ? "POST" : "GET",
+      headers: {
+        Authorization: "Bearer " + env.MERCADO_PAGO_ACCESS_TOKEN,
+        "Content-Type": "application/json",
       },
-      back_urls: {
-        success: `https://img.freepik.com/psd-premium/mao-de-ilustracao-3d-segurando-o-simbolo-correto_540965-84.jpg`, // URL válida para sucesso
-        failure: `https://static.vecteezy.com/ti/vetor-gratis/p1/6549696-icone-de-rabisco-desenhado-a-mao-errado-gratis-vetor.jpg`, // URL válida para falha
-        pending: `https://thumbs.dreamstime.com/b/homem-sem-no%C3%A7%C3%A3o-e-express%C3%A3o-confusa-com-bra%C3%A7os-m%C3%A3os-levantadas-maduro-caucasiano-ignorante-confuso-levantados-261282988.jpg`, // URL válida para pendente
-      },
-      auto_return: "approved", // Define auto_return como "approved"
-      payment_methods: {
-        excluded_payment_types: [
-          { id: "credit_card" },
-          { id: "debit_card" },
-          { id: "ticket" }
-        ],
-        installments: 1
-      },
-      external_reference: pedido_id?.toString() || null,
-      notification_url: `${process.env.BACKEND_URL || 'http://localhost:3001'}/webhook/mercadopago`, // URL para notificações
-    };
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (response.ok) return await response.json();
+  } catch {
+    // A resposta do provedor pode incluir informações privadas.
+  }
+  requireThat(false, "Mercado Pago indisponível. Tente novamente.", 502);
+}
 
-    const response = await preference.create({ body });
+export async function checkout(pedido) {
+  const url = env.APP_URL.replace(/\/$/, "");
+  const retorno = url + "/compracerta?ref=" + pedido.referencia;
+  const excluded =
+    pedido.tipo_pagamento === "PIX"
+      ? ["credit_card", "debit_card", "ticket"]
+      : ["bank_transfer", "ticket"];
+  const preference = await mercadoPago("/checkout/preferences", {
+    items: [
+      {
+        id: String(pedido.ID),
+        title: "Sanctus Panis • Pedido #" + pedido.ID,
+        quantity: 1,
+        currency_id: "BRL",
+        unit_price: Number(pedido.Total),
+      },
+    ],
+    external_reference: pedido.referencia,
+    payment_methods: { excluded_payment_types: excluded.map((id) => ({ id })), installments: 1 },
+    back_urls: { success: retorno, pending: retorno, failure: url + "/compraerrada" },
+    auto_return: "approved",
+    notification_url: url + "/api/webhook/mercadopago?source_news=webhooks",
+  });
+  const destino =
+    env.MERCADO_PAGO_SANDBOX === "true" ? preference.sandbox_init_point : preference.init_point;
+  requireThat(destino, "Não foi possível iniciar o pagamento.", 502);
+  return destino;
+}
 
-    // Atualizar o status do pedido se pedido_id foi fornecido
-    if (pedido_id) {
+export function assinaturaValida(id, requestId, signature, secret) {
+  if (!/^\d+$/.test(id) || !requestId || !signature || !secret) return false;
+  const { ts, v1 } = Object.fromEntries(signature.split(",").map((s) => s.trim().split("=")));
+  if (!/^\d+$/.test(ts) || !/^[a-f\d]{64}$/i.test(v1)) return false;
+  const expected = createHmac("sha256", secret)
+    .update(`id:${id};request-id:${requestId};ts:${ts};`)
+    .digest();
+  return timingSafeEqual(expected, Buffer.from(v1, "hex"));
+}
+
+export async function webhookMercadoPago(req, res) {
+  requireThat(online(), "Pagamento online desativado.", 503);
+  const id = req.query["data.id"];
+  requireThat(
+    assinaturaValida(
+      id,
+      req.get("x-request-id"),
+      req.get("x-signature"),
+      env.MERCADO_PAGO_WEBHOOK_SECRET,
+    ),
+    "Assinatura inválida.",
+    401,
+  );
+  const payment = await mercadoPago("/v1/payments/" + id);
+  // Uma notificação atrasada nunca deve reabrir um pedido já entregue.
+  if (payment.external_reference && payment.status === "approved" && payment.currency_id === "BRL") {
+    const pedido = await Pedidos.findOne({ where: { referencia: payment.external_reference } });
+    if (pedido && cents(payment.transaction_amount) === cents(pedido.Total)) {
       await Pedidos.update(
-        { Status: "aguardando pagamento" },
-        { where: { ID: pedido_id } }
+        { Status: "em preparação" },
+        { where: { ID: pedido.ID, Status: "aguardando pagamento" } },
       );
     }
-
-    res.json({
-      success: true,
-      preference_id: response.id,
-      init_point: response.init_point,
-      sandbox_init_point: response.sandbox_init_point,
-      qr_code: response.qr_code,
-      qr_code_base64: response.qr_code_base64,
-    });
-
-  } catch (error) {
-    console.error("Erro ao criar preferência PIX:", error);
-    res.status(500).json({ 
-      error: "Erro ao processar pagamento PIX",
-      details: error.message 
-    });
   }
-};
+  res.sendStatus(200);
+}
 
-// Função para criar preferência de pagamento com cartão
-export const pagamentoCartao = async (req, res) => {
-  try {
-    const { items, total, pedido_id, dados_cliente, installments = 1 } = req.body;
-
-    // Validação dos dados recebidos
-    if (!items || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: "Items são obrigatórios" });
-    }
-
-    if (!total || total <= 0) {
-      return res.status(400).json({ error: "Total deve ser maior que zero" });
-    }
-
-    // Buscar detalhes dos itens no banco de dados
-    const itemsCompletos = await Promise.all(
-      items.map(async (item) => {
-        const itemCardapio = await ItemCardapio.findByPk(item.id);
-        if (!itemCardapio) {
-          throw new Error(`Item com ID ${item.id} não encontrado`);
-        }
-        return {
-          id: itemCardapio.id.toString(),
-          title: itemCardapio.nome,
-          quantity: item.quantidade,
-          currency_id: 'BRL',
-          unit_price: parseFloat(itemCardapio.preco),
-          description: itemCardapio.descricao,
-        };
-      })
-    );
-
-    const preference = new Preference(client);
-
-    const body = {
-      items: itemsCompletos,
-      payer: {
-        name: dados_cliente?.nome || "Cliente",
-        email: dados_cliente?.email || "cliente@exemplo.com",
-        phone: {
-          area_code: dados_cliente?.ddd || "11",
-          number: dados_cliente?.telefone || "999999999"
-        },
-        address: {
-          street_name: dados_cliente?.rua || "",
-          street_number: parseInt(dados_cliente?.numero) || 0,
-          zip_code: dados_cliente?.cep?.replace(/\D/g, "") || ""
-        }
-      },
-      back_urls: {
-        success: `https://img.freepik.com/psd-premium/mao-de-ilustracao-3d-segurando-o-simbolo-correto_540965-84.jpg`, // URL válida para sucesso
-        failure: `https://static.vecteezy.com/ti/vetor-gratis/p1/6549696-icone-de-rabisco-desenhado-a-mao-errado-gratis-vetor.jpg`, // URL válida para falha
-        pending: `https://thumbs.dreamstime.com/b/homem-sem-no%C3%A7%C3%A3o-e-express%C3%A3o-confusa-com-bra%C3%A7os-m%C3%A3os-levantadas-maduro-caucasiano-ignorante-confuso-levantados-261282988.jpg`, // URL válida para pendente
-      },
-      auto_return: "approved", // Define auto_return como "approved"
-      payment_methods: {
-        excluded_payment_types: [
-          { id: "pix" },
-          { id: "ticket" }
-        ],
-        installments: installments
-      },
-      external_reference: pedido_id?.toString() || null,
-      notification_url: `${process.env.BACKEND_URL || 'http://localhost:3001'}/webhook/mercadopago`, // URL para notificações
-    };
-
-    const response = await preference.create({ body });
-
-    // Atualizar o status do pedido se pedido_id foi fornecido
-    if (pedido_id) {
-      await Pedidos.update(
-        { Status: "aguardando pagamento" },
-        { where: { ID: pedido_id } }
-      );
-    }
-
-    res.json({
-      success: true,
-      preference_id: response.id,
-      init_point: response.init_point,
-      sandbox_init_point: response.sandbox_init_point,
-    });
-
-  } catch (error) {
-    console.error("Erro ao criar preferência Cartão:", error);
-    res.status(500).json({ 
-      error: "Erro ao processar pagamento com cartão",
-      details: error.message 
-    });
-  }
-};
-
-// Webhook para receber notificações do Mercado Pago
-export const webhookMercadoPago = async (req, res) => {
-  try {
-    const { action, data } = req.body;
-
-    if (action === "payment.created" || action === "payment.updated") {
-      const payment = new Payment(client);
-      const paymentInfo = await payment.get({ id: data.id });
-
-      // Buscar o pedido pelo external_reference
-      if (paymentInfo.external_reference) {
-        const pedido = await Pedidos.findByPk(paymentInfo.external_reference);
-        
-        if (pedido) {
-          let novoStatus = "em preparação";
-          
-          switch (paymentInfo.status) {
-            case "approved":
-              novoStatus = "em preparação";
-              break;
-            case "pending":
-              novoStatus = "aguardando pagamento";
-              break;
-            case "rejected":
-            case "cancelled":
-              novoStatus = "cancelado";
-              break;
-            default:
-              novoStatus = "aguardando pagamento";
-          }
-
-          await pedido.update({ Status: novoStatus });
-          console.log(`Pedido ${pedido.ID} atualizado para status: ${novoStatus}`);
-        }
-      }
-    }
-
-    res.status(200).json({ received: true });
-  } catch (error) {
-    console.error("Erro no webhook:", error);
-    res.status(500).json({ error: "Erro no webhook" });
-  }
-};
-
-export const verificarStatusPagamento = async (req, res) => {
-  try {
-    const { payment_id } = req.params;
-
-    const payment = new Payment(client);
-    const paymentInfo = await payment.get({ id: payment_id });
-
-    res.json({
-      status: paymentInfo.status,
-      status_detail: paymentInfo.status_detail,
-      payment_method: paymentInfo.payment_method_id,
-      transaction_amount: paymentInfo.transaction_amount,
-      date_created: paymentInfo.date_created,
-      date_approved: paymentInfo.date_approved,
-    });
-
-  } catch (error) {
-    console.error("Erro ao verificar status do pagamento:", error);
-    res.status(500).json({ error: "Erro ao verificar pagamento" });
-  }
-};
+export async function verificarStatusPagamento(req, res) {
+  const referencia = req.params.referencia;
+  requireThat(/^[\da-f-]{36}$/.test(referencia), "Referência inválida.");
+  const pedido = await Pedidos.findOne({ where: { referencia }, attributes: ["Status"] });
+  requireThat(pedido, "Pedido não encontrado.", 404);
+  res.json({ status: pedido.Status });
+}

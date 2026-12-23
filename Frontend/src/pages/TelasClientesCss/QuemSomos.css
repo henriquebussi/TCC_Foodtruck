@@ -1,33 +1,27 @@
-body,
-html {
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    overflow-x: hidden;
-}
-
 .quem_somos {
     position: relative;
-    height: 50vw;
+    min-height: clamp(280px, 44vw, 620px);
+    height: auto;
     display: flex;
-    align-items: center;
+    align-items: stretch;
     justify-content: space-between;
     background-color: var(--vermelho);
     z-index: 1;
-    padding: 0;
+    padding: 70px 0 0 0;
     margin: 0;
+    overflow: hidden;
 }
 
 .quem_somos_img {
     width: 55%;
-    height: 100%;
+    min-height: clamp(240px, 40vw, 560px);
     background-image: url('../../assets/quemsomos/foodtruck.jpeg');
     background-repeat: no-repeat;
     background-size: cover;
+    background-position: center;
     display: flex;
-    align-items: center;
-    justify-content: end;
+    align-items: stretch;
+    justify-content: flex-end;
 }
 
 .quem_somos_img .img_overlay {
@@ -37,7 +31,12 @@ html {
 }
 
 .quem_somos_text {
-    width: 40%;
+    width: 45%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 2rem;
     text-align: center;
     color: white;
     font-family: 'Belanosima';
@@ -45,10 +44,16 @@ html {
 }
 
 .quem_somos_text h1 {
-    font-size: 4vw;
+    font-size: clamp(1.8rem, 4vw, 4rem);
     text-shadow: 0px 10px 5px rgba(0, 0, 0, 0.219);
     font-family: 'Belanosima';
-    margin-left: 28%;
+    margin: 0 0 0.75rem 0;
+}
+
+.quem_somos_text p {
+    font-size: clamp(0.95rem, 1.4vw, 1.35rem);
+    margin: 0;
+    max-width: 34ch;
 }
 
 .banner_text p {
@@ -62,7 +67,8 @@ html {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 110px 10%;
+    gap: 2.5rem;
+    padding: clamp(3rem, 7vw, 7rem) 10%;
     min-height: 400px;
     width: 100%;
 }
@@ -72,19 +78,19 @@ html {
     color: white;
     font-family: 'Belanosima';
     text-align: left;
-    padding-right: 40px;
+    padding-right: 1rem;
 }
 
 .quem_somos_texto h2 {
-    font-size: 2.5vw;
+    font-size: clamp(1.5rem, 2.5vw, 2.5rem);
     color: #FFBA21;
     text-transform: uppercase;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
 }
 
 .quem_somos_texto p {
-    font-size: 1.5vw;
-    line-height: 1.3;
+    font-size: clamp(1rem, 1.4vw, 1.35rem);
+    line-height: 1.5;
 }
 
 .quem_somos_imagem {
@@ -95,7 +101,8 @@ html {
 }
 
 .imagem-equipe {
-    width: 30vw;
+    width: min(100%, 460px);
+    height: auto;
     border-radius: 8px;
     box-shadow: 5px 5px 15px rgba(0, 0, 0, 0.5);
 }
@@ -104,33 +111,39 @@ html {
     bottom: 0;
     left: 0;
     width: 100%;
-    z-index: 1000;  
+    z-index: 1;
 }
 
 .contato_localizacao {
     display: flex;
     justify-content: space-around;
-    align-items: start;
+    align-items: flex-start;
     background-color: var(--vermelho);
-    padding: 40px 10%;
+    padding: 2.5rem 8%;
     width: 100%;
-    height: 10vw;
+    height: auto;
     font-family: 'Belanosima', sans-serif;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: 2rem;
 }
 
 .contato {
-    flex: 1;
+    flex: 1 1 240px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    color: white;
 }
 
 .contato h2,
-.localizacao h2, 
+.localizacao h2,
 .horario h2 {
     text-align: center;
-    font-size: 1.2vw;
+    font-size: clamp(1.05rem, 1.3vw, 1.4rem);
     font-weight: bold;
     color: #ffc107;
+    margin-bottom: 0.4rem;
 }
 
 .contato_item {
@@ -138,34 +151,99 @@ html {
     align-items: center;
     justify-content: center;
     gap: 10px;
-    font-size: 1vw;
+    font-size: clamp(0.95rem, 1.05vw, 1.15rem);
+    color: white;
 }
 
 .contato_item img {
-    width: 5%;
-    height: auto;
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    flex-shrink: 0;
 }
- 
+
 .localizacao {
-    flex: 1;
+    flex: 1 1 300px;
     text-align: center;
+    color: white;
+    max-width: 100%;
+}
+
+.mapa_container {
+    width: 100%;
+    margin: 0.75rem 0 1.25rem;
+}
+
+.mapa_container iframe {
+    width: min(100%, 420px);
+    height: 220px;
+    border: 0;
+    border-radius: 12px;
+    display: block;
+    margin: 0 auto;
 }
 
 .mapa_container img {
-    width: 15vw;
-    max-width: 30vw;
+    width: min(100%, 300px);
     border-radius: 20px;
 }
 
+.horario {
+    font-size: clamp(0.95rem, 1.05vw, 1.15rem);
+    color: white;
+}
+
 @media (max-width: 768px) {
+    .quem_somos {
+        flex-direction: column;
+        padding-top: 44px;
+        min-height: auto;
+    }
+
+    .quem_somos_img {
+        width: 100%;
+        min-height: 200px;
+        height: 200px;
+        align-items: flex-end;
+    }
+
+    .quem_somos_img .img_overlay {
+        width: 100%;
+        height: 50%;
+        background: linear-gradient(to bottom, transparent, var(--vermelho));
+    }
+
+    .quem_somos_text {
+        width: 100%;
+        padding: 1rem 1.5rem 2rem;
+    }
+
+    .quem_somos_detalhes {
+        flex-direction: column;
+        padding: 2.5rem 6%;
+        min-height: auto;
+        gap: 1.75rem;
+    }
+
+    .quem_somos_texto {
+        padding-right: 0;
+        width: 100%;
+    }
+
+    .imagem-equipe {
+        width: min(100%, 380px);
+    }
+
     .contato_localizacao {
         flex-direction: column;
         align-items: center;
         text-align: center;
-        padding: 20px 5%;
+        padding: 2rem 6%;
     }
 
-    .imagem-equipe {
-        width: 50vw;
+    .contato,
+    .localizacao {
+        width: 100%;
+        flex: none;
     }
 }

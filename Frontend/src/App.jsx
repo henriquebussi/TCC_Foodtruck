@@ -1,5 +1,4 @@
-import React from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Navigate, Routes, Route } from "react-router-dom";
 import Cardapio from "./pages/TelasClientes/Cardapio";
 import Carrinho from "./pages/TelasClientes/Carrinho";
 import Quemsomos from "./pages/TelasClientes/QuemSomos";
@@ -16,8 +15,6 @@ import CompraCerta from "./pages/compracerta";
 import CompraErrada from "./pages/compraerrada";
 
 import "./App.css";
-import imglogo from "./assets/logo/logo.png";
-import imgPerfil from "./assets/icons/iconperfil.png";
 
 const App = () => {
   return (
@@ -28,7 +25,7 @@ const App = () => {
         <Route path="/carrinho" element={<Carrinho />} />
         <Route path="/login" element={<Login />} />
         <Route path="/unauthorized" element={<Unauthorized />} />
-        <Route path="/compracerta" element={<CompraCerta />} /> 
+        <Route path="/compracerta" element={<CompraCerta />} />
         <Route path="/compraerrada" element={<CompraErrada />} />
         <Route
           path="/estoque"
@@ -78,6 +75,7 @@ const App = () => {
             </ProtectedRoute>
           }
         />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>
   );

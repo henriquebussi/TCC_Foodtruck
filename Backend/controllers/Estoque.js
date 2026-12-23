@@ -1,55 +1,49 @@
+import moment from "moment-timezone";
 import Estoque from "../models/Estoque.js";
+import { field, positiveInt, requireThat } from "../http.js";
 
-export const postEstoque = async (req, res) => {
-    try {
-        const { nome, quantidade, data_entrada, disponibilidade } = req.body;
-        const novoItem = await Estoque.create({ nome, quantidade, data_entrada, disponibilidade });
-        res.status(201).json({ message: "Item adicionado ao estoque com sucesso.", item: novoItem });
-    } catch (error) {
-        console.error("Erro ao adicionar item ao estoque:", error);
-        res.status(500).json({ error: "Erro no servidor." });
-    }
-};
+const zone = "America/Sao_Paulo";
 
-export const getEstoque = async (req, res) => {
-    try {
-        const itens = await Estoque.findAll();
-        res.status(200).json({ itens });
-    } catch (error) {
-        console.error("Erro ao buscar itens do estoque:", error);
-        res.status(500).json({ error: "Erro no servidor." });
-    }
-};
+function dados({ nome, quantidade, data_entrada }) {
+  const data = moment.tz(data_entrada, "YYYY-MM-DD", true, zone);
+  requireThat(
+    typeof data_entrada === "string" && data.isValid() && data.year() >= 1000,
+    "Validade inválida.",
+  );
+  requireThat(
+    Number.isInteger(quantidade) && quantidade >= 0 && quantidade <= 2147483647,
+    "Quantidade inválida.",
+  );
+  return {
+    nome: field(nome, 50, "nome"),
+    quantidade,
+    data_entrada: data.toDate(),
+    disponibilidade: quantidade > 0 ? "disponível" : "indisponível",
+  };
+}
 
-export const updateEstoque = async (req, res) => {
-    try {
-        const { id, nome, quantidade, data_entrada, disponibilidade } = req.body;
-        const itemAtualizado = await Estoque.update(
-            { nome, quantidade, data_entrada, disponibilidade },
-            { where: { id } }
-        );
-        if (itemAtualizado[0] > 0) {
-            res.status(200).json({ message: "Item atualizado com sucesso." });
-        } else {
-            res.status(404).json({ error: "Item não encontrado." });
-        }
-    } catch (error) {
-        console.error("Erro ao atualizar item do estoque:", error);
-        res.status(500).json({ error: "Erro no servidor." });
-    }
-};
+export async function getEstoque(req, res) {
+  const rows = await Estoque.findAll({ order: [["nome", "ASC"]] });
+  const itens = rows.map((row) => ({
+    ...row.toJSON(),
+    data_entrada: moment(row.data_entrada).tz(zone).format("YYYY-MM-DD"),
+  }));
+  res.json({ itens });
+}
 
-export const deleteEstoque = async (req, res) => {
-    try {
-        const { id } = req.body;
-        const itemDeletado = await Estoque.destroy({ where: { id } });
-        if (itemDeletado) {
-            res.status(200).json({ message: "Item deletado com sucesso." });
-        } else {
-            res.status(404).json({ error: "Item não encontrado." });
-        }
-    } catch (error) {
-        console.error("Erro ao deletar item do estoque:", error);
-        res.status(500).json({ error: "Erro no servidor." });
-    }
-};
+export async function postEstoque(req, res) {
+  const item = await Estoque.create(dados(req.body));
+  res.status(201).json({ item });
+}
+
+export async function updateEstoque(req, res) {
+  const item = await Estoque.findByPk(positiveInt(req.body.id));
+  requireThat(item, "Item não encontrado.", 404);
+  res.json({ item: await item.update(dados(req.body)) });
+}
+
+export async function deleteEstoque(req, res) {
+  const id = positiveInt(req.body.id);
+  requireThat(await Estoque.destroy({ where: { id } }), "Item não encontrado.", 404);
+  res.sendStatus(204);
+}

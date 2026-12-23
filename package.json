@@ -1,5 +1,16 @@
 {
-  "dependencies": {
-    "mercadopago": "^2.4.0"
+  "name": "sanctus-panis-foodtruck",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "setup": "npm --prefix Backend ci && npm --prefix Frontend ci",
+    "start": "npm --prefix Backend start",
+    "dev": "npm --prefix Frontend run dev",
+    "db:init": "npm --prefix Backend run db:init",
+    "db:seed": "npm --prefix Backend run db:seed",
+    "build": "npm --prefix Frontend run build",
+    "lint": "npm --prefix Frontend run lint",
+    "test": "npm --prefix Backend test"
   }
 }

@@ -1,15 +1,17 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { postCadastro, getUsuario, deleteLogin, updateUsuario } from "../../Services/api.js";
 import "../TelasSuperAdmCss/AddFuncionario.css";
-import Navbar from '../../components/NavBar/navbar.jsx';
+import Navbar from "../../components/NavBar/navbar.jsx";
+
+const inicial = {
+  nome: "",
+  email: "",
+  senha: "",
+  tipo_funcionario: "Funcionario",
+};
 
 function AddFuncionario() {
-  const [formData, setFormData] = useState({
-    nome: "",
-    email: "",
-    senha: "",
-    tipo_funcionario: "Funcionario",
-  });
+  const [formData, setFormData] = useState(inicial);
 
   const [mensagem, setMensagem] = useState("");
   const [funcionarios, setFuncionarios] = useState([]);
@@ -22,29 +24,29 @@ function AddFuncionario() {
         const response = await getUsuario();
         setFuncionarios(response);
       } catch (error) {
-        console.error("Erro ao buscar funcionários:", error);
+        setMensagem(error.response?.data?.error || "Erro ao carregar a lista.");
       }
     };
 
     fetchFuncionarios();
   }, []);
 
-  const handleChange = (e) => {
-    const { id, value } = e.target;
-    setFormData({ ...formData, [id]: value });
+  const handleChange = ({ target: { id, value } }) => {
+    setFormData((prev) => ({ ...prev, [id]: value }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     try {
-      const response = await postCadastro(formData);
-      setMensagem("Funcionário adicionado com sucesso!");
-      setFormData({ nome: "", email: "", senha: "", tipo_funcionario: "Funcionario" });
-      const updatedFuncionarios = await getUsuario();
-      setFuncionarios(updatedFuncionarios);
+      const dados = formData;
+      if (editando) await updateUsuario({ ...dados, id: editando.id });
+      else await postCadastro(dados);
+      setMensagem("Cadastro salvo com sucesso!");
+      setEditando(null);
+      setFormData(inicial);
+      setFuncionarios(await getUsuario());
     } catch (error) {
-      console.error("Erro ao adicionar funcionário:", error);
-      setMensagem("Erro ao adicionar funcionário. Tente novamente.");
+      setMensagem(error.response?.data?.error || "Erro ao salvar o cadastro.");
     }
   };
 
@@ -68,36 +70,21 @@ function AddFuncionario() {
     }
   };
 
-  const handleUpdate = async () => {
-    const formDataComNomeOriginal = {
-      ...formData,
-      nome_original: editando.nome, // Envia o nome original para o backend
-    };
-
+  const handleDelete = async (id) => {
     try {
-      const response = await updateUsuario(formDataComNomeOriginal);
-      setMensagem("Funcionário atualizado com sucesso!");
-      setEditando(null);
-      const updatedFuncionarios = await getUsuario();
-      setFuncionarios(updatedFuncionarios);
-    } catch (error) {
-      console.error("Erro ao atualizar funcionário:", error);
-      setMensagem("Erro ao atualizar funcionário. Tente novamente.");
-    }
-  };
-
-  const handleDelete = async (nome) => {
-    try {
-      await deleteLogin(nome);
+      await deleteLogin(id);
       setMensagem("Funcionário deletado com sucesso!");
       const updatedFuncionarios = await getUsuario();
       setFuncionarios(updatedFuncionarios);
-      setConfirmandoExclusao(null);
+      if (editando?.id === id) {
+        setEditando(null);
+        setFormData(inicial);
+      }
     } catch (error) {
       console.error("Erro ao deletar funcionário:", error);
-      setMensagem(
-        error.response?.data?.error || "Erro ao deletar funcionário. Tente novamente."
-      );
+      setMensagem(error.response?.data?.error || "Erro ao deletar funcionário. Tente novamente.");
+    } finally {
+      setConfirmandoExclusao(null);
     }
   };
 
@@ -127,17 +114,12 @@ function AddFuncionario() {
                   <td>{funcionario.email}</td>
                   <td>{funcionario.tipo_funcionario}</td>
                   <td>
-                    <button
-                      className="btn-edit-funcionario"
-                      onClick={() => handleEdit(funcionario)}
-                    >
-                      {editando && editando.id === funcionario.id
-                        ? "Cancelar"
-                        : "Editar"}
+                    <button className="btn-edit-funcionario" onClick={() => handleEdit(funcionario)}>
+                      {editando && editando.id === funcionario.id ? "Cancelar" : "Editar"}
                     </button>
                     <button
                       className="btn-delete-funcionario"
-                      onClick={() => setConfirmandoExclusao(funcionario.nome)}
+                      onClick={() => setConfirmandoExclusao(funcionario.id)}
                     >
                       Deletar
                     </button>
@@ -147,10 +129,7 @@ function AddFuncionario() {
             </tbody>
           </table>
         </div>
-        <form
-          onSubmit={editando ? handleUpdate : handleSubmit}
-          className="add-funcionario-form"
-        >
+        <form onSubmit={handleSubmit} className="add-funcionario-form">
           {editando && (
             <div className="form-group">
               <label htmlFor="nomeOriginal" className="form-label">
@@ -203,7 +182,9 @@ function AddFuncionario() {
               id="senha"
               value={formData.senha}
               onChange={handleChange}
-              required
+              required={!editando}
+              minLength={8}
+              placeholder={editando ? "Em branco mantém a senha" : "Mínimo de 8 caracteres"}
               maxLength={65}
             />
           </div>
@@ -231,16 +212,10 @@ function AddFuncionario() {
         <div className="popup-modal">
           <div className="popup-content">
             <h2>Tem certeza que deseja excluir este funcionário?</h2>
-            <button
-              onClick={() => handleDelete(confirmandoExclusao)}
-              className="btn-confirm-delete"
-            >
+            <button onClick={() => handleDelete(confirmandoExclusao)} className="btn-confirm-delete">
               Sim
             </button>
-            <button
-              onClick={() => setConfirmandoExclusao(null)}
-              className="btn-cancel-delete"
-            >
+            <button onClick={() => setConfirmandoExclusao(null)} className="btn-cancel-delete">
               Não
             </button>
           </div>

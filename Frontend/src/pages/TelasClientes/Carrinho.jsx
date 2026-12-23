@@ -1,17 +1,12 @@
+import { Link } from "react-router-dom";
+import { preco, formatarTelefone } from "../../Services/formatacao";
 import "../TelasClientesCss/Carrinho.css";
 import { useState, useEffect } from "react";
 import Modal from "@mui/material/Modal";
 import Box from "@mui/material/Box";
 import carrinho from "../../assets/cardapio/shopping-cart.svg";
-import { Lanches } from "./Cardapio";
-import {
-  getLanches,
-  deleteItemPedido,
-  postPedidos,
-  postItemPedido,
-  pagamentoPix,
-  pagamentoCartao,
-} from "../../Services/api";
+import { lerCarrinho, notificarCarrinho } from "../../Services/carrinho";
+import { getLanches, postPedidos, getPagamento } from "../../Services/api";
 import axios from "axios";
 import Navbar from "../../components/NavBar/navbar.jsx";
 
@@ -21,7 +16,9 @@ const style = {
   left: "50%",
   transform: "translate(-50%, -50%)",
   height: "auto",
-  width: "35%",
+  width: "min(94vw, 540px)",
+  maxHeight: "92dvh",
+  overflowY: "auto",
   bgcolor: "#B42625",
   border: "2px solid #000",
   boxShadow: 0,
@@ -36,17 +33,17 @@ const backdropStyle = {
 };
 
 function Carrinho() {
-  const [items, setItems] = useState(() => {
-    const carrinhoLocal = localStorage.getItem("carrinho");
-    return carrinhoLocal ? JSON.parse(carrinhoLocal) : [];
-  });
-
+  const [items, setItems] = useState(lerCarrinho);
   const [open, setOpen] = useState(false);
-  const [open1, setOpen1] = useState(false);
-  const [checked, setChecked] = useState(false);
-  const [checked1, setChecked1] = useState(false);
-  const [checked2, setChecked2] = useState(false);
+  const [online, setOnline] = useState(false);
+  const [pagamento, setPagamento] = useState("Dinheiro");
+  const [enviando, setEnviando] = useState(false);
+  const [pronto, setPronto] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const [retirada, setRetirada] = useState(false);
+  const [troco, setTroco] = useState("");
   const [endereco, setEndereco] = useState({
+    telefone: "",
     cep: "",
     rua: "",
     numero: "",
@@ -57,295 +54,131 @@ function Carrinho() {
   });
 
   useEffect(() => {
-    const fetchLanches = async () => {
-      try {
-        const allLanches = await getLanches();
-        const updatedItems = items.map((item) => {
-          const lancheDetalhado = allLanches.find((l) => l.id === item.id);
-          if (lancheDetalhado) {
-            return { ...lancheDetalhado, quantidade: item.quantidade };
-          }
-          return item;
-        });
-        setItems(updatedItems);
-      } catch (error) {
-        console.error("Erro ao buscar lanches:", error);
-      }
+    let ativo = true;
+    getPagamento()
+      .then((data) => setOnline(data.online))
+      .catch(() => setOnline(false));
+    getLanches()
+      .then((catalogo) => {
+        if (!ativo) return;
+        setItems((prev) =>
+          prev.map((item) => {
+            const atual = catalogo.find((produto) => produto.id === item.id);
+            return atual ? { ...item, ...atual } : { ...item, disponibilidade: "indisponível" };
+          }),
+        );
+        setPronto(true);
+      })
+      .catch(() => setAviso("Falha ao consultar preços. Recarregue a página."));
+    return () => {
+      ativo = false;
     };
-    fetchLanches();
   }, []);
 
   useEffect(() => {
     localStorage.setItem("carrinho", JSON.stringify(items));
+    notificarCarrinho();
   }, [items]);
 
-  const precoTotal = () => {
-    return items
-      .reduce((total, item) => {
-        const subtotal = item.preco * item.quantidade;
-        return total + subtotal;
-      }, 0)
-      .toFixed(2);
-  };
-
-  const adicionarItem = (id) => {
-    const updatedItems = items.map((item) => {
-      if (item.id === id) {
-        return { ...item, quantidade: item.quantidade + 1 };
-      }
-      return item;
-    });
-    setItems(updatedItems);
-    Lanches.length = 0;
-    Lanches.push(...updatedItems);
-  };
-
-  const removerItem = (id) => {
-    const updatedItems = items
-      .map((item) => {
-        if (item.id === id) {
-          if (item.quantidade > 1) {
-            return { ...item, quantidade: item.quantidade - 1 };
-          }
-          return null;
-        }
-        return item;
-      })
-      .filter((item) => item !== null);
-    setItems(updatedItems);
-    Lanches.length = 0;
-    Lanches.push(...updatedItems);
-  };
-
-  const handleChange = () => {
-    setChecked((prev) => !prev);
-    if (checked1 || checked2) {
-      setChecked1(false);
-      setChecked2(false);
-    }
-  };
-
-  const handleChange1 = () => {
-    setChecked1((prev) => !prev);
-    if (checked || checked2) {
-      setChecked(false);
-      setChecked2(false);
-    }
-  };
-
-  const handleOpen = () => setOpen(true);
-  const handleOpen1 = () => setOpen1(true);
-  const handleClose = () => setOpen(false);
-
-  const buscarEndereco = async (cep) => {
-    if (cep.length === 8) {
-      try {
-        const response = await axios.get(
-          `https://viacep.com.br/ws/${cep}/json/`
-        );
-        if (!response.data.erro) {
-          setEndereco((prev) => ({
-            ...prev,
-            rua: response.data.logradouro,
-            bairro: response.data.bairro,
-            cidade: response.data.localidade,
-          }));
-        } else {
-          console.error("CEP inválido.");
-        }
-      } catch (error) {
-        console.error("Erro ao buscar o CEP:", error);
-      }
-    }
-  };
-
-  const handleEnderecoChange = (e) => {
-    const { name, value } = e.target;
-
-    if (name === "numero") {
-      const apenasNumerosPositivos = /^\d*$/;
-      if (!apenasNumerosPositivos.test(value)) {
-        return;
-      }
-    }
-
-    setEndereco((prev) => ({ ...prev, [name]: value }));
-
-    if (name === "cep") {
-      buscarEndereco(value.replace(/\D/g, ""));
-    }
-  };
-
-  const isFormValid = () => {
-    return (
-      endereco.nome_cliente.trim() !== "" &&
-      endereco.cep.trim() !== "" &&
-      endereco.numero.trim() !== "" &&
-      endereco.cidade.trim() !== "" &&
-      endereco.rua.trim() !== "" &&
-      endereco.bairro.trim() !== ""
+  const precoTotal = () =>
+    (items.reduce((sum, item) => sum + Math.round(item.preco * 100) * item.quantidade, 0) / 100).toFixed(
+      2,
     );
+  const alterar = (index, delta) =>
+    setItems((prev) =>
+      prev
+        .map((item, i) =>
+          i === index ? { ...item, quantidade: Math.min(99, item.quantidade + delta) } : item,
+        )
+        .filter((item) => item.quantidade > 0),
+    );
+
+  const handleClose = () => {
+    if (!enviando) setOpen(false);
   };
-
-  const isCepValid = async (cep) => {
-    const cepRegex = /^[0-9]{8}$/; // Verifica se o CEP tem exatamente 8 dígitos numéricos
-    if (!cepRegex.test(cep.replace(/\D/g, ""))) {
-      return false;
-    }
-
-    try {
-      const response = await axios.get(`https://viacep.com.br/ws/${cep}/json/`);
-      return !response.data.erro; // Retorna true se o CEP for válido
-    } catch (error) {
-      console.error("Erro ao validar o CEP:", error);
-      return false;
-    }
-  };
-
-  const handleFinalizarCompra = async () => {
-    try {
-      // Cria o pedido
-      const pedido = {
-        tipo_pedido: "delivery",
-        nome_cliente: endereco.nome_cliente || "Cliente",
-        CEP: endereco.cep,
-        Numero: endereco.numero,
-        Complemento: endereco.complemento || "",
-        Status: "em preparação",
-        tipo_pagamento: checked ? "Pix" : checked1 ? "Cartão" : "Dinheiro",
-        Total: precoTotal(),
-      };
-
-      const pedidoCriado = await postPedidos(pedido);
-
-      // Cria os itens do pedido
-      for (const item of items) {
-        const itemPedido = {
-          id_pedido: pedidoCriado.pedido.ID, // Conecta ao pedido criado
-          id_item_do_cardapio: item.id,
-          quantidade: item.quantidade,
-          observacao: item.observacao || "",
-        };
-        await postItemPedido(itemPedido);
-      }
-
-      alert("Pedido realizado com sucesso!");
-      localStorage.removeItem("carrinho");
-      setItems([]);
-      setOpen(false);
-    } catch (error) {
-      console.error("Erro ao finalizar compra:", error);
-      alert("Erro ao finalizar compra. Tente novamente.");
-    }
-  };
-
-  const handleFinalizarPedidoDireto = async () => {
-    try {
-      // Cria o pedido
-      const pedido = {
-        tipo_pedido: "delivery",
-        nome_cliente: endereco.nome_cliente || "Cliente",
-        CEP: endereco.cep,
-        Numero: endereco.numero,
-        Complemento: endereco.complemento || "",
-        Status: "em preparação",
-        tipo_pagamento: "Dinheiro", // Define como pagamento em dinheiro por padrão
-        Total: precoTotal(),
-      };
-
-      const pedidoCriado = await postPedidos(pedido);
-
-      // Cria os itens do pedido
-      for (const item of items) {
-        const itemPedido = {
-          id_pedido: pedidoCriado.pedido.ID, // Conecta ao pedido criado
-          id_item_do_cardapio: item.id,
-          quantidade: item.quantidade,
-          observacao: item.observacao || "",
-        };
-        await postItemPedido(itemPedido);
-      }
-
-      alert("Pedido realizado com sucesso!");
-      localStorage.removeItem("carrinho");
-      setItems([]);
-      setOpen(false);
-    } catch (error) {
-      console.error("Erro ao finalizar pedido diretamente:", error);
-      alert("Erro ao finalizar pedido. Tente novamente.");
-    }
-  };
-
-  const handleProcessarPagamento = async () => {
-    if (!isFormValid()) {
-      alert("Por favor, preencha todos os campos obrigatórios.");
+  const handleEnderecoChange = ({ target: { name, value } }) => {
+    if (name === "telefone") {
+      setEndereco((prev) => ({ ...prev, telefone: value.replace(/\D/g, "").slice(0, 11) }));
       return;
     }
-
-    const cepValido = await isCepValid(endereco.cep);
-    if (!cepValido) {
-      alert("CEP inválido. Por favor, insira um CEP válido.");
+    if (name !== "cep") {
+      setEndereco((prev) => ({ ...prev, [name]: value }));
       return;
     }
+    const cep = value.replace(/[^0-9]/g, "").slice(0, 8);
+    setEndereco((prev) => ({ ...prev, cep, rua: "", bairro: "", cidade: "" }));
+    if (cep.length === 8) {
+      axios
+        .get(`https://viacep.com.br/ws/${cep}/json/`, { timeout: 4000 })
+        .then(({ data }) =>
+          setEndereco((prev) =>
+            prev.cep !== cep || data.erro
+              ? prev
+              : {
+                  ...prev,
+                  rua: prev.rua || data.logradouro || "",
+                  bairro: prev.bairro || data.bairro || "",
+                  cidade: prev.cidade || data.localidade || "",
+                },
+          ),
+        )
+        .catch(() => {}); // O endereço também pode ser preenchido manualmente.
+    }
+  };
 
+  const handleProcessarPagamento = async (event) => {
+    event.preventDefault();
+    if (enviando) return;
+    const valorTroco = pagamento === "Dinheiro" ? troco.trim().replace(",", ".") : "";
+    if (valorTroco && !(Number(valorTroco) >= Number(precoTotal()))) {
+      alert("O valor para troco deve ser maior ou igual ao total do pedido.");
+      return;
+    }
+    setEnviando(true);
     try {
-      if (!checked && !checked1 && !checked2) {
-        alert("Selecione uma forma de pagamento!");
-        return;
-      }
-
-      if (checked2) {
-        // Caso a opção "Dinheiro" esteja selecionada, finalize o pedido diretamente
-        await handleFinalizarPedidoDireto();
-        return;
-      }
-
-      const dadosPagamento = {
-        items: items.map((item) => ({
-          id: item.id,
-          quantidade: item.quantidade,
+      const { pedido, init_point } = await postPedidos({
+        tipo_pedido: "delivery",
+        retirada,
+        tipo_pagamento: pagamento,
+        nome_cliente: endereco.nome_cliente,
+        telefone: endereco.telefone,
+        troco_para: valorTroco || undefined,
+        ...(retirada
+          ? {}
+          : {
+              CEP: endereco.cep,
+              Numero: endereco.numero,
+              Complemento: endereco.complemento.trim(),
+              rua: endereco.rua,
+              bairro: endereco.bairro,
+              cidade: endereco.cidade,
+            }),
+        Total: precoTotal(),
+        itens: items.map(({ id, quantidade, observacao }) => ({
+          id_item_do_cardapio: id,
+          quantidade,
+          observacao,
         })),
-        total: parseFloat(precoTotal()),
-        dados_cliente: {
-          nome: endereco.nome_cliente,
-          email: endereco.email || "cliente@exemplo.com",
-          telefone: endereco.telefone || "999999999",
-          ddd: endereco.ddd || "11",
-          cep: endereco.cep,
-          rua: endereco.rua,
-          numero: endereco.numero,
-          bairro: endereco.bairro,
-          cidade: endereco.cidade,
-          complemento: endereco.complemento,
-        },
-      };
-
-      let response;
-      if (checked) {
-        // Pagamento via PIX
-        response = await pagamentoPix(dadosPagamento);
-        alert("Pagamento via PIX iniciado. Escaneie o QR Code.");
-        window.open(
-          response.sandbox_init_point || response.init_point,
-          "_blank"
+      });
+      if (init_point) {
+        sessionStorage.setItem(
+          "checkout",
+          JSON.stringify({ ref: pedido.referencia, itens: localStorage.getItem("carrinho") }),
         );
-      } else if (checked1) {
-        // Pagamento via Cartão
-        response = await pagamentoCartao(dadosPagamento);
-        alert("Pagamento via Cartão iniciado. Redirecionando...");
-        window.open(
-          response.sandbox_init_point || response.init_point,
-          "_blank"
-        );
+        window.location.assign(init_point);
+        return;
       }
-
-      // Limpa o carrinho após o pagamento
-      localStorage.removeItem("carrinho");
+      setAviso(
+        `Pedido #${pedido.ID} recebido! Pague ${preco(pedido.Total)} ${
+          retirada ? "na retirada. Avisaremos pelo telefone quando estiver pronto" : "na entrega"
+        }.`,
+      );
       setItems([]);
       setOpen(false);
     } catch (error) {
-      console.error("Erro ao processar pagamento:", error);
-      alert("Erro ao processar pagamento. Tente novamente.");
+      alert(error.response?.data?.error || "Não foi possível concluir o pedido.");
+    } finally {
+      setEnviando(false);
     }
   };
 
@@ -356,6 +189,11 @@ function Carrinho() {
         <img className="icon-carrinho" src={carrinho} alt="icon-carrinho" />
         <span className="titulo-carrinho">Carrinho</span>
       </div>
+      {aviso && (
+        <p className="aviso-carrinho" role="status">
+          {aviso}
+        </p>
+      )}
       <div className="carrinho_body">
         <div className="pedidos_container">
           {items.length === 0 ? (
@@ -366,46 +204,34 @@ function Carrinho() {
           ) : (
             <>
               {items.map((lanche, index) => (
-                <div key={lanche.id} className="pedidos_lista">
+                <div key={index} className="pedidos_lista">
                   <div className="corpo_pedido">
-                    <img
-                      src={lanche.imagem}
-                      className="img_lanche"
-                      alt={`produto0${index + 1}`}
-                    />
+                    <img src={lanche.imagem} className="img_lanche" alt={`produto0${index + 1}`} />
                     <div className="food_text_carrinho">
                       <h1 className="nome_lanche_carrinho">{lanche.nome}</h1>
                       <p className="descricao_lanche_carrinho">
                         {lanche.descricao}
+                        {lanche.observacao && <strong> • {lanche.observacao}</strong>}
+                        {lanche.disponibilidade !== "disponível" && (
+                          <strong> • Indisponível. Remova este item.</strong>
+                        )}
                       </p>
                     </div>
                   </div>
                   <div className="jogar-pro-ladinho">
                     <div className="preco-remover-carrinho">
                       <div className="preco-total-carrinho">
-                        R$:{" "}
-                        {lanche.preco
-                          ? Number(lanche.preco).toFixed(2)
-                          : "0.00"}
+                        {preco(lanche.preco)}
                         <div className="preco-quantidade">
-                          Total: R${" "}
-                          {(lanche.preco * lanche.quantidade).toFixed(2)}
+                          Total: {preco(lanche.preco * lanche.quantidade)}
                         </div>
                       </div>
                       <div className="botoes-acoes">
-                        <button
-                          className="button-add-pedido"
-                          onClick={() => adicionarItem(lanche.id)}
-                        >
+                        <button className="button-add-pedido" onClick={() => alterar(index, 1)}>
                           +
                         </button>
-                        <span className="quantidade-item">
-                          {lanche.quantidade}
-                        </span>
-                        <button
-                          className="button-remover-pedido"
-                          onClick={() => removerItem(lanche.id)}
-                        >
+                        <span className="quantidade-item">{lanche.quantidade}</span>
+                        <button className="button-remover-pedido" onClick={() => alterar(index, -1)}>
                           -
                         </button>
                       </div>
@@ -414,7 +240,7 @@ function Carrinho() {
                 </div>
               ))}
               <div className="total-compra">
-                <h2>Total: R$ {precoTotal()}</h2>
+                <h2>Total: {preco(precoTotal())}</h2>
               </div>
             </>
           )}
@@ -423,9 +249,16 @@ function Carrinho() {
       <div>
         {items.length > 0 && ( // Exibe o botão apenas se houver itens no carrinho
           <div className="finalizar-pedido">
-            <button className="pedido-finalizado" onClick={handleOpen}>
+            <button
+              className="pedido-finalizado"
+              onClick={() => setOpen(true)}
+              disabled={!pronto || items.some((item) => item.disponibilidade !== "disponível")}
+            >
               Finalizar Pedido
             </button>
+            <Link to="/" className="continuar-comprando">
+              ← Continuar comprando
+            </Link>
           </div>
         )}
       </div>
@@ -433,8 +266,7 @@ function Carrinho() {
       <Modal
         open={open}
         onClose={handleClose}
-        aria-labelledby="modal-modal-title"
-        aria-describedby="modal-modal-description"
+        aria-label="Finalizar pedido"
         BackdropProps={{
           style: backdropStyle,
         }}
@@ -456,133 +288,124 @@ function Carrinho() {
               ×
             </button>
           </div>
-          <div className="modal-finalizar-pedido">
-            <div className="container-tudo-modal">
-              <div>
-                <span className="titulo-endereco">Nome do Cliente</span>
-                <input
-                  type="text"
-                  name="nome_cliente"
-                  value={endereco.nome_cliente}
-                  required
-                  onChange={handleEnderecoChange}
-                  className="input-modal"
-                />
-              </div>
-              <div className="div-endereco">
-              <div className="endereco">
-                <span className="titulo-endereco">Endereço da Entrega</span>
-                  <div className="linha-endereco">
-                    <input
-                      type="text"
-                      className="input_switch input-switch-cep"
-                      name="cep"
-                      placeholder="CEP"
-                      required
-                      value={endereco.cep}
-                      onChange={handleEnderecoChange}
-                      maxLength={8}
-                    />
-                    <input
-                      type="text"
-                      className="input_switch input-switch-cidade"
-                      name="cidade"
-                      placeholder="Cidade"
-                      value={endereco.cidade}
-                      readOnly // Define como somente leitura
-                    />
-                  </div>
-                  <div className="linha-endereco">
-                    <input
-                      type="text"
-                      className="input_switch input-switch-rua"
-                      name="rua"
-                      placeholder="Rua"
-                      value={endereco.rua}
-                      readOnly // Define como somente leitura
-                    />
-                    <input
-                      type="text"
-                      className="input_switch input-switch-numero"
-                      name="numero"
-                      placeholder="Número"
-                      required // Define como obrigatório
-                      value={endereco.numero}
-                      onChange={handleEnderecoChange}
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                    />
-                  </div>
-                  <div className="linha-endereco">
-                    <input
-                      type="text"
-                      className="input_switch input-switch-bairro"
-                      name="bairro"
-                      placeholder="Bairro"
-                      value={endereco.bairro}
-                      readOnly // Define como somente leitura
-                    />
-                    <input
-                      type="text"
-                      className="input_switch input-switch-complemento"
-                      name="complemento"
-                      placeholder="Complemento (Opcional)"
-                      value={endereco.complemento}
-                      onChange={handleEnderecoChange}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <span className="titulo-endereco">Forma de Pagamento</span>
-                  <div className="radio-group">
-                    <label className="radio-label">
-                      <input
-                        type="radio"
-                        name="pagamento"
-                        checked={checked}
-                        onChange={handleChange}
-                        className="radio-input"
-                      />
-                      <span className="radio-custom"></span>
-                      PIX
-                    </label>
-                    <label className="radio-label">
-                      <input
-                        type="radio"
-                        name="pagamento"
-                        checked={checked1}
-                        onChange={handleChange1}
-                        className="radio-input"
-                      />
-                      <span className="radio-custom"></span>
-                      Cartão
-                    </label>
-                    <label className="radio-label">
-                      <input
-                        type="radio"
-                        name="pagamento"
-                        checked={checked2}
-                        onChange={() => {
-                          setChecked(false);
-                          setChecked1(false);
-                          setChecked2(true);
-                        }}
-                        className="radio-input"
-                      />
-                      <span className="radio-custom"></span>
-                      Dinheiro
-                    </label>
-                  </div>
-                </div>
-                <button
-                  className="finalizar-compra"
-                  onClick={handleProcessarPagamento}
-                >
-                  Confirmar Pagamento
-                </button>
-              </div>
+          <form className="modal-finalizar-pedido" onSubmit={handleProcessarPagamento}>
+            <label className="titulo-endereco">
+              Nome do cliente
+              <input
+                name="nome_cliente"
+                className="input-modal"
+                maxLength={50}
+                required
+                value={endereco.nome_cliente}
+                onChange={handleEnderecoChange}
+              />
+            </label>
+            <label className="titulo-endereco">
+              Telefone / WhatsApp
+              <input
+                name="telefone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                className="input-modal"
+                placeholder="(47) 99999-9999"
+                required
+                pattern="\(\d{2}\) \d{4,5}-\d{4}"
+                title="Informe o DDD e o número, por exemplo (47) 99999-9999"
+                value={formatarTelefone(endereco.telefone)}
+                onChange={handleEnderecoChange}
+              />
+            </label>
+            <div className="radio-group" role="radiogroup" aria-label="Como receber o pedido">
+              {[
+                [false, "Entrega"],
+                [true, "Retirada no balcão"],
+              ].map(([valor, rotulo]) => (
+                <label className="radio-label" key={rotulo}>
+                  <input
+                    type="radio"
+                    name="modo"
+                    checked={retirada === valor}
+                    onChange={() => setRetirada(valor)}
+                  />
+                  {rotulo}
+                </label>
+              ))}
             </div>
-          </div>
+            <div className="div-endereco">
+              {!retirada && (
+                <div className="endereco">
+                  <h2 className="titulo-endereco">Endereço de entrega</h2>
+                  {[
+                    [
+                      ["cep", "CEP", 9],
+                      ["cidade", "Cidade", 80],
+                    ],
+                    [
+                      ["rua", "Rua", 120],
+                      ["numero", "Número", 9],
+                    ],
+                    [
+                      ["bairro", "Bairro", 80],
+                      ["complemento", "Complemento", 50],
+                    ],
+                  ].map((linha) => (
+                    <div className="linha-endereco" key={linha[0][0]}>
+                      {linha.map(([name, label, max]) => (
+                        <input
+                          key={name}
+                          name={name}
+                          aria-label={label}
+                          className="input_switch"
+                          placeholder={label}
+                          value={endereco[name]}
+                          onChange={handleEnderecoChange}
+                          required={name !== "complemento"}
+                          maxLength={max}
+                          inputMode={["numero", "cep"].includes(name) ? "numeric" : "text"}
+                          pattern={name === "cep" ? "[0-9]{8}" : name === "numero" ? "[0-9]+" : undefined}
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div>
+                <h2 className="titulo-endereco">Forma de pagamento</h2>
+                <div className="radio-group">
+                  {(online ? ["PIX", "Cartão", "Dinheiro"] : ["Dinheiro"]).map((metodo) => (
+                    <label className="radio-label" key={metodo}>
+                      <input
+                        type="radio"
+                        name="pagamento"
+                        checked={pagamento === metodo}
+                        onChange={() => setPagamento(metodo)}
+                      />
+                      {metodo === "Dinheiro" ? (retirada ? "Dinheiro no balcão" : "Dinheiro na entrega") : metodo}
+                    </label>
+                  ))}
+                </div>
+                {pagamento === "Dinheiro" && (
+                  <label className="titulo-endereco campo-troco">
+                    Troco para quanto? (opcional)
+                    <input
+                      name="troco"
+                      className="input-modal"
+                      inputMode="decimal"
+                      placeholder={"Ex.: " + Math.ceil(Number(precoTotal()) / 10) * 10 + ",00"}
+                      pattern="\d{1,7}([.,]\d{1,2})?"
+                      title="Informe um valor em reais, por exemplo 50 ou 50,00"
+                      value={troco}
+                      onChange={(event) => setTroco(event.target.value)}
+                    />
+                  </label>
+                )}
+              </div>
+              <button className="finalizar-compra" disabled={enviando}>
+                {enviando ? "Enviando…" : "Confirmar pedido • " + preco(precoTotal())}
+              </button>
+            </div>
+          </form>
         </Box>
       </Modal>
     </div>

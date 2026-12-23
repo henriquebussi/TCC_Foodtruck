@@ -13,15 +13,15 @@ body {
 }
 
 .titulo-carrinho {
-    display: flex;
-    font-size: 1.8vw; 
+    display: inline-flex;
+    font-size: clamp(1.4rem, 1.8vw, 2rem);
     color: #ffffff;
-    margin-left: 22%;
-    margin-bottom: 2%;
+    margin-left: 22.5%;
+    margin-bottom: 1.5rem;
     font-family: 'Belanosima', serif;
     font-weight: 600;
-    width: 7.5%;
-    border-bottom: 0.2vw solid #B42625;
+    width: fit-content;
+    border-bottom: 3px solid #B42625;
 }
 
 .icon-carrinho {
@@ -378,7 +378,7 @@ body {
 }
 
 .preco-quantidade {
-    font-size: 0.8vw;
+    font-size: clamp(0.8rem, 0.85vw, 0.95rem);
     color: #fff;
     font-family: 'Alata', sans-serif;
     margin-top: 0.2rem;
@@ -524,52 +524,62 @@ a{
 }
 
 @media (max-width: 768px) {
+  .titulo-carrinho {
+    margin-left: 3vw;
+    margin-bottom: 1rem;
+  }
 
-    .button-add-pedido,
-    .button-remover-pedido {
-        font-size: 3vw !important;
-        padding: 1vw 2vw !important;
-        min-width: 28px !important;
-        min-height: 28px !important;
-        border-radius: 2vw !important;
-        margin: 0 0.5vw !important;
-        box-sizing: border-box;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
+  .button-add-pedido,
+  .button-remover-pedido {
+    font-size: 1rem !important;
+    padding: 0.35rem 0.7rem !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+    height: auto !important;
+    border-radius: 8px !important;
+    margin: 0 !important;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 
+  .botoes-acoes {
+    gap: 0.5rem !important;
+    align-items: center;
+  }
 
-    .botoes-acoes {
-        gap: 2vw !important;
-    }
-
-    .button-remover-pedido,
-    .button-add-pedido {
-        font-size: 3vw;
-        padding: 1vw 3vw;
-        min-width: 0;
-        width: auto;
-        height: 7vw;
-        border-radius: 2vw;
-        margin: 0 1vw;
-        box-sizing: border-box;
-    }
-
-    .pedidos_container18 {
-        width: 90vw;
-        padding: 2vw 2vw;
-    }
-
-    .descricao_lanche_carrinho {
-        font-size: 10px;
-    }
-
-    .nome_lanche_carrinho {
-        font-size: 10px;
-    }
-
-    .preco-total-carrinho {
-        font-size: 10px;
-    }
+  .pedidos_container18 {
+    width: 90vw;
+    padding: 2vw 2vw;
+  }
 }
+.carrinho-container { padding-top: max(7%, 85px); }
+.modal-finalizar-pedido .titulo-endereco { font-size: 1.3rem; }
+.modal-finalizar-pedido input, .modal-finalizar-pedido .radio-label,
+.modal-finalizar-pedido .finalizar-compra, .finalizar-pedido .pedido-finalizado { font-size: 1rem; }
+.modal-finalizar-pedido .endereco { width: 100%; }
+.modal-finalizar-pedido .radio-group { gap: 1rem; flex-wrap: wrap; }
+.modal-finalizar-pedido .radio-label { gap: .4rem; }
+.modal-finalizar-pedido .finalizar-compra { width: auto; padding: .8rem 1.25rem; height: auto; }
+.modal-finalizar-pedido .div-endereco { gap: 1.25rem; }
+.modal-finalizar-pedido .input_switch { min-width: 0; }
+.carrinho-container .preco-total-carrinho { color: #ffba21; }
+@media(max-width: 768px) {
+  .carrinho-container .pedidos_container { width: 94vw; padding: 1rem; border-radius: 16px; }
+  .carrinho-container .pedidos_lista { flex-wrap: wrap; gap: .75rem; padding-bottom: .75rem; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+  .pedidos_lista .corpo_pedido { flex-basis: 100%; justify-content: flex-start; gap: 0.75rem; }
+  .pedidos_lista .img_lanche { width: 28%; min-width: 72px; max-width: 110px; border-radius: 8px; }
+  .pedidos_lista .preco-remover-carrinho { width: 100%; justify-content: space-between; align-items: center; }
+  .pedidos_lista .quantidade-item, .pedidos_lista .nome_lanche_carrinho,
+  .pedidos_lista .descricao_lanche_carrinho, .pedidos_lista .preco-total-carrinho { font-size: .95rem; }
+  .pedidos_lista .preco-quantidade { font-size: .82rem; }
+  .carrinho-container .total-compra { font-size: 1rem; margin-right: 0; }
+}
+
+.finalizar-pedido { flex-direction: column; gap: 1rem; }
+.continuar-comprando { color: #FFBA21; font-family: 'Belanosima', serif; font-size: 1.05rem; }
+.modal-finalizar-pedido .titulo-endereco { display: block; text-align: center; margin-bottom: .75rem; }
+.modal-finalizar-pedido > .radio-group { margin: .5rem 0 1rem; }
+.modal-finalizar-pedido .campo-troco { margin-top: 1rem; font-size: 1.05rem; }
+.modal-finalizar-pedido .campo-troco .input-modal { margin-top: .4rem; }

@@ -1,10 +1,8 @@
-import database from './config/database.js';
-import './models/Estoque.js';
-import './models/ItemCardapio.js';
-import './models/Pedidos.js';
+import database from "./config/database.js";
+import { initialize } from "./schema.js";
 
 try {
-  await database.sync();
+  await initialize();
 } finally {
   await database.close();
 }

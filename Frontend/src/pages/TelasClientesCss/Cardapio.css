@@ -490,264 +490,81 @@ button, input, textarea, select {
     height: auto;
 }
 
+
+.cardapio-pedidos { scroll-margin-top: 5rem; }
+.lancamento-produtos button { min-width: 0; overflow: hidden; cursor: pointer; }
+.lancamento-produtos .lancamentoImg { object-fit: contain; height: 14vw; border-radius: 12px; }
+.lancamento-produtos button:hover img { transform: scale(1.05); }
+.food_body, .food_button { width: 100%; }
+.image_div { position: relative; overflow: hidden; border-radius: .75rem; }
+.image-lanches-cardapio { object-fit: cover; width: 100%; height: auto; aspect-ratio: 1.5; }
+.overlay-indisponivel { position: absolute; inset: 0; color: white; background: #000b;
+    display: grid; place-items: center; font-size: 1rem; }
+.cardapio-opcoes { width: min(100%, 1100px); }
+.lanches { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
+.nome_comida, .preco { font-size: clamp(1.1rem, 1.5vw, 1.6rem); }
+.descricao { font-size: 1rem; margin: .4rem auto; }
+.opcoes { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
+.opcoes button { margin: 0; font-size: 1rem; padding: .5rem .75rem; border-radius: .6rem; }
+.modal_body .title_modal { font-size: 1.5rem; }
+.modal_body .description_modal, .modal_body .preco_modal, .modal_body .total_modal,
+.modal_body .obs, .modal_body .carrinho, .modal_body .quantity_number { font-size: 1rem; }
+.modal_body .obs, .modal_body .carrinho { height: auto; padding: .75rem; margin: .5rem; }
+.modal_body .button_add, .modal_body .button_sub { height: 2rem; width: 2rem; font-size: 1.3rem; }
+.modal_body .increase_button { justify-content: space-around; }
+.modal_body .carrinho-modal { width: 1.5rem; }
+.image-lanche-modal { object-fit: contain; max-height: 22dvh; }
 @media (max-width: 768px) {
-    .cardapio {
-        padding: 5%;
-        padding-top: 7%;
-    }
-
-    .confira-lancamentos {
-        font-size: 3vw;
-        margin-bottom: 10vw;
-    }
-
-    .confira-titulo {
-        font-size: 3vw;
-    }
-
-    .confira-subtexto {
-        font-size: 2vw;
-    }
-
-    .lancamento-titulo {
-        font-size: 4vw;
-    }
-
-    .cardapio-titulo {
-        font-size: 4vw;
-    }
+    .cardapio { padding-top: 5rem; }
+    .confira-lancamentos { padding-right: 0; gap: .8rem; }
+    .confira-lancamentos .confira-img img { width: 95%; }
+    .confira-titulo, .lancamento-titulo, .cardapio-highlight { font-size: 1.4rem; }
+    .confira-subtexto, .incos p { font-size: .95rem; }
+    .incos { flex-direction: column; align-items: start; }
+    .incons-lanche { flex-direction: row; gap: 5px; }
+    .incons-lanche img { width: 20px; height: auto; }
+    .lancamento-produtos { gap: .5rem; }
+    .lancamento-produtos button { padding: 0; border-radius: 12px; }
+    .lancamento-produtos .lancamentoImg { width: 100%; height: 17vw; object-fit: cover; border-radius: 0; display: block; }
+    .lancamento-produtos .lancamentoNome { position: static; transform: none; margin: 0; font-size: .9rem;
+        display: grid; place-items: center; min-height: 3rem; }
+    .lanches { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem .75rem; }
+    .descricao { font-size: .88rem; }
+    .opcoes button { font-size: .9rem; }
 }
-@media (max-width: 425px) {
-    .confira-lancamentos{
-        margin-top: 50px;
-    }
-    .confira-img {
-        width: 150px;    
-    }
-    .confira-lancamentos .confira-img img{
-        width: 100%;
-    }
-    .incos{
-        flex-direction: column;
-        align-items: start;
-    }
-    .incons-lanche{
-        display: flex;
-        flex-direction: row;
-        gap: 5px;
-    }
-    .incons-lanche img{
-        width: 20px;
-        height: auto;
-    }
-    .confira-titulo,
-    .lancamento-titulo,
-    .cardapio-titulo {
-        font-size: 5vw;
-    }
 
-    .lancamento-titulo {
-        font-size: 6vw;
-    }
+.toast-carrinho {
+    position: fixed;
+    left: 50%;
+    bottom: 1rem;
+    transform: translateX(-50%);
+    z-index: 1400;
+    width: min(92vw, 460px);
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.8rem 1rem;
+    background: #141c1e;
+    color: #fff;
+    border: 2px solid #FFBA21;
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+    font-size: 1rem;
+    text-align: left;
+}
 
-    .confira-subtexto,
-    .incos p,
-    .lancamento-produtos p,
-    .nome_comida,
-    .descricao,
-    .preco {
-        font-size: 4vw;
-    }
+.toast-carrinho span { flex: 1; }
 
-    .confira-lancamentos .confira-img::after{
-        width: 120%;
-    } 
-
-    .lancamentoImg {
-        width: 30vw !important;
-        height: 18vw !important;
-        min-width: 0 !important;
-        max-width: 30vw !important;
-        max-height: 18vw !important;
-        margin: 0 auto !important;
-        object-fit: cover !important;
-        border-radius: 10px !important;
-    }
-
-    .image-lanches-cardapio {
-        width: 40vw !important;
-        height: 25vw !important;
-        min-width: 0 !important;
-        max-width: 40vw !important;
-        max-height: 25vw !important;
-        margin: 0 auto !important;
-        object-fit: cover !important;
-        border-radius: 10px !important;
-    }
-
-    .nome_comida,
-    .descricao,
-    .preco,
-    .lancamento-produtos p {
-        font-size: 2.5vw !important;
-        line-height: 1.2 !important;
-        margin: 0.5vw 0 !important;
-        text-align: center !important;
-        font-weight: 500 !important;
-    }
-
-    .produtos01,
-    .produtos02,
-    .produtos03 {
-        width: 90vw;
-        padding: 8vw 0;
-    }
-
-    .lanches {
-        grid-template-columns: 1fr;
-        gap: 8vw 0;
-    }
-
-    .food_button {
-        font-size: 1.2rem;
-    }
-
-    .image_div {
-        border-radius: 4vw;
-    }
-
-    .title_modal {
-        font-size: 6vw;
-    }
-
-    .description_modal,
-    .preco_modal,
-    .total_modal,
-    .quantity_number {
-        font-size: 4vw;
-    }
-
-    .button_add,
-    .button_sub {
-        font-size: 5vw;
-        height: 8vw;
-        width: 8vw;
-        border-radius: 2vw;
-    }
-
-    .opcoes button {
-        font-size: 2.5vw;
-
-    }
-
-    .obs {
-        font-size: 4vw !important;
-        height: 10vw !important;
-        border-radius: 2vw !important;
-        padding-left: 2vw !important;
-        margin-bottom: 2vw !important;
-    }
-
-    .carrinho {
-        font-size: 4vw !important;
-        height: 10vw !important;
-        border-radius: 2vw !important;
-        padding: 2vw !important;
-        margin-top: 2vw !important;
-    }
-
-    .carrinho-modal {
-        width: 8vw !important;
-        height: auto !important;
-        margin-left: 2vw !important;
-    }
-
-    .lanches {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 4vw 2vw;
-        width: 100%;
-    }
-
-    .produtos01,
-    .produtos02,
-    .produtos03 {
-        width: 100%;
-        padding: 4vw 0;
-    }
-
-    .image-lanches-cardapio,
-    .lancamentoImg {
-        width: 90%;
-        max-width: 160px;
-        margin: 0 auto;
-    }
-
-    .MuiBox-root {
-        max-width: 80vw !important;
-        width: 80vw !important;
-        min-width: 0 !important;
-        height: 50vh !important;
-        padding: 4vw 2vw !important;
-        border-radius: 4vw !important;
-        box-sizing: border-box;
-    }
-
-    .image-lanche-modal {
-        width: 90vw !important;
-        max-width: 300px !important;
-        height: auto !important;
-        display: block;
-        margin: 0 auto 2vw auto !important;
-        border-radius: 4vw !important;
-    }
-    .title_modal {
-        font-size: 6vw !important;
-        margin-bottom: 2vw;
-    }
-    .description_modal {
-        font-size: 4vw !important;
-        margin-bottom: 2vw;
-    }
-    .increase_button {
-        width: 100% !important;
-        font-size: 5vw !important;
-        border-radius: 2vw !important;
-        padding: 2vw 0 !important;
-    }
-    .button_add,
-    .button_sub {
-        font-size: 6vw !important;
-        height: 10vw !important;
-        width: 10vw !important;
-        border-radius: 2vw !important;
-    }
-    .quantity_number {
-        font-size: 5vw !important;
-        margin: 0 2vw !important;
-    }
-    .preco_modal,
-    .total_modal {
-        font-size: 4vw !important;
-        margin: 2vw 0 !important;
-    }
-    .obs {
-        font-size: 4vw !important;
-        height: 10vw !important;
-        border-radius: 2vw !important;
-        padding-left: 2vw !important;
-        margin-bottom: 2vw !important;
-    }
-    .carrinho {
-        font-size: 4vw !important;
-        height: 10vw !important;
-        border-radius: 2vw !important;
-        padding: 2vw !important;
-        margin-top: 2vw !important;
-    }
-    .carrinho-modal {
-        width: 8vw !important;
-        height: auto !important;
-        margin-left: 2vw !important;
-    }
+.toast-carrinho button {
+    flex: none;
+    background: #FFBA21;
+    color: #141c1e;
+    border: none;
+    border-radius: 8px;
+    padding: 0.5rem 0.9rem;
+    font-family: 'Alata', sans-serif;
+    font-size: 0.95rem;
+    cursor: pointer;
 }

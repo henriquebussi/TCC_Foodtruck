@@ -46,14 +46,14 @@
 
 .lanches-table th:nth-child(3),
 .lanches-table td:nth-child(3) {
-    min-width: 6vw; /* Define uma largura mínima maior para a coluna "Preço" */
+    min-width: 5.5rem;
+    white-space: nowrap;
 }
 
 .lanches-table th:nth-child(6),
 .lanches-table td:nth-child(6) {
-    height: 100%;
-    width: 10vw; /* Faz a coluna 6 ocupar todo o espaço disponível */
-    text-align: center; /* Centraliza o conteúdo */
+    text-align: center;
+    white-space: nowrap;
 }
 
 .add-lanche-form {

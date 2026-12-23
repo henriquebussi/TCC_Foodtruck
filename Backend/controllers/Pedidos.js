@@ -1,178 +1,176 @@
+import { randomUUID } from "node:crypto";
+import moment from "moment-timezone";
+import { Op } from "sequelize";
+import database from "../config/database.js";
 import Pedidos from "../models/Pedidos.js";
-import moment from "moment-timezone"; // Importa moment-timezone
-import { Op } from "sequelize"; // Importa operadores do Sequelize
-import ItemPedido from "../models/ItemPedido.js"; // Importa o modelo ItemPedido
+import ItemPedido from "../models/ItemPedido.js";
+import { field, positiveInt, requireThat } from "../http.js";
+import { calcularItens, cents, money } from "./ItemPedido.js";
+import { checkout, online } from "./Pagamento.js";
 
-const timeZone = "America/Sao_Paulo"; // Fuso horário de São Paulo
+const ativos = ["em preparação", "pronto para entrega"];
+const zone = "America/Sao_Paulo";
 
-export const postPedidos = async (req, res) => {
-    try {
-        const { id_funcionario, tipo_pedido, nome_cliente, Mesa, CEP, Numero, Complemento, Status, tipo_pagamento } = req.body;
-
-        // Verifica se id_funcionario é válido ou define como NULL
-        const funcionarioId = id_funcionario || null;
-
-        const pedido = await Pedidos.create({
-            id_funcionario: funcionarioId, // Usa o valor ou NULL
-            tipo_pedido,
-            nome_cliente,
-            Mesa,
-            CEP,
-            Numero,
-            Complemento,
-            Status,
-            tipo_pagamento,
-            Total: 0, // Initialize Total as 0
-        });
-
-        const formattedPedido = {
-            ...pedido.toJSON(),
-            data_criacao: moment(pedido.data_criacao).tz(timeZone).format("YYYY-MM-DD HH:mm:ss"),
-        };
-
-        res.status(201).json({ message: "Pedido criado com sucesso", pedido: formattedPedido });
-    } catch (error) {
-        console.error("Erro ao criar pedido:", error);
-        return res.status(500).json({ error: "Erro no servidor." });
+export function intervalo(filtro, data, agora = new Date()) {
+  const inicio = moment(agora).tz(zone).startOf("day");
+  const fim = inicio.clone().add(1, "day");
+  switch (filtro) {
+    case "hoje":
+      break;
+    case "semana":
+      inicio.subtract(6, "days");
+      break;
+    case "mes":
+      inicio.startOf("month");
+      break;
+    case "data_especifica": {
+      const dia = moment.tz(data, "YYYY-MM-DD", true, zone);
+      requireThat(typeof data === "string" && dia.isValid(), "Data inválida.");
+      return [dia.toDate(), dia.clone().add(1, "day").toDate()];
     }
-};
-
-export const getPedidosByCEP = async (req, res) => {
-    try {
-        const { CEP } = req.body; // Use query parameters
-        let whereCondition = {};
-        if (CEP) {
-            whereCondition.CEP = CEP;
-        }
-        const pedidos = await Pedidos.findAll({ where: whereCondition });
-        return res.status(200).json({ pedidos });
-    } catch (error) {
-        console.error("Erro ao buscar pedidos por CEP:", error);
-        return res.status(500).json({ error: "Erro no servidor." });
-    }
-};
-
-export const getPedidosByMesa = async (req, res) => {
-    try {
-        const { Mesa } = req.body; // Use query parameters
-        let whereCondition = {};
-        if (Mesa) {
-            whereCondition.Mesa = Mesa;
-        }
-        const pedidos = await Pedidos.findAll({ where: whereCondition });
-        return res.status(200).json({ pedidos });
-    } catch (error) {
-        console.error("Erro ao buscar pedidos por Mesa:", error);
-        return res.status(500).json({ error: "Erro no servidor." });
-    }
+    default:
+      requireThat(false, "Filtro inválido.");
+  }
+  return [inicio.toDate(), fim.toDate()];
 }
 
+export function contato(body) {
+  const telefone = String(body.telefone ?? "").replace(/\D/g, "");
+  requireThat(/^\d{10,11}$/.test(telefone), "Telefone inválido. Informe o DDD e o número.");
+  return { nome_cliente: field(body.nome_cliente, 50, "nome"), telefone };
+}
 
-export const getPedidos = async (req, res) => {
-    try {
-        const pedidos = await Pedidos.findAll({
-            include: [
-                {
-                    model: ItemPedido,
-                    as: "itens", // Certifique-se de que o alias está correto
-                },
-            ],
-        });
-        console.log("Pedidos encontrados no banco de dados:", JSON.stringify(pedidos, null, 2)); // Log detalhado
-        return res.status(200).json({ pedidos }); // Retorna um objeto com a propriedade 'pedidos'
-    } catch (error) {
-        console.error("Erro ao buscar pedidos:", error);
-        return res.status(500).json({ error: "Erro no servidor." });
+function entrega(body) {
+  requireThat(typeof body.CEP === "string" && /^\d{8}$/.test(body.CEP), "CEP inválido.");
+  return {
+    ...contato(body),
+    CEP: body.CEP,
+    rua: field(body.rua, 120, "rua"),
+    bairro: field(body.bairro, 80, "bairro"),
+    cidade: field(body.cidade, 80, "cidade"),
+    Numero: positiveInt(body.Numero),
+    Complemento: body.Complemento ? field(body.Complemento, 50, "complemento") : null,
+  };
+}
+
+// Valor em dinheiro que o cliente entregará, para o entregador levar o troco.
+export function validarTroco(bruto, tipo_pagamento, Total) {
+  if (bruto === undefined || bruto === null || bruto === "") return null;
+  requireThat(tipo_pagamento === "Dinheiro", "O troco só se aplica a pagamento em dinheiro.");
+  const valor = String(bruto).trim().replace(",", ".");
+  requireThat(/^\d{1,7}(\.\d{1,2})?$/.test(valor), "Valor do troco inválido.");
+  requireThat(
+    cents(valor) >= cents(Total),
+    "O valor para troco deve ser maior ou igual ao total do pedido.",
+  );
+  return money(cents(valor));
+}
+
+export async function postPedidos(req, res) {
+  const { tipo_pedido, tipo_pagamento, itens, Mesa } = req.body;
+  const local = tipo_pedido === "comer no local";
+  requireThat(local || tipo_pedido === "delivery", "Tipo de pedido inválido.");
+  requireThat(["Dinheiro", "PIX", "Cartão"].includes(tipo_pagamento), "Forma de pagamento inválida.");
+  const digital = !local && tipo_pagamento !== "Dinheiro";
+  if (digital) requireThat(online(), "Pagamento online indisponível. Escolha dinheiro.", 503);
+  const balcao = !local && req.body.retirada === true;
+  const dados = local
+    ? { Mesa: positiveInt(Mesa, 6), id_funcionario: req.funcionario.id }
+    : balcao
+      ? { ...contato(req.body), retirada: true }
+      : entrega(req.body);
+
+  const resultado = await database.transaction(async (transaction) => {
+    if (local) {
+      const aberta = await Pedidos.findOne({
+        where: { Mesa: dados.Mesa, Status: ativos },
+        transaction,
+        lock: true,
+      });
+      requireThat(!aberta, "A mesa já tem uma comanda aberta. Atualize a lista.", 409);
     }
-};
+    const linhas = await calcularItens(itens, transaction);
+    const Total = money(linhas.reduce((s, item) => s + cents(item.subtotal), 0));
+    if (req.body.Total !== undefined)
+      requireThat(
+        cents(req.body.Total) === cents(Total),
+        "Os preços mudaram. Atualize o carrinho.",
+        409,
+      );
+    const pedido = await Pedidos.create(
+      {
+        ...dados,
+        tipo_pedido,
+        tipo_pagamento,
+        troco_para: local ? null : validarTroco(req.body.troco_para, tipo_pagamento, Total),
+        Total,
+        Status: digital ? "aguardando pagamento" : "em preparação",
+        referencia: digital ? randomUUID() : null,
+      },
+      { transaction },
+    );
+    await ItemPedido.bulkCreate(
+      linhas.map((item) => ({ ...item, id_pedido: pedido.ID })),
+      { transaction },
+    );
+    const init_point = digital ? await checkout(pedido) : undefined;
+    return {
+      pedido: { ID: pedido.ID, Total, Status: pedido.Status, referencia: pedido.referencia },
+      init_point,
+    };
+  });
+  res.status(201).json(resultado);
+}
 
-export const getPedidosByDate = async (req, res) => {
-    try {
-        const { filtro, data } = req.body; // Recebe o filtro e a data do corpo da requisição
-        console.log("Filtro recebido:", filtro, "Data recebida:", data); // Log para depuração
-        let whereCondition = {};
+export async function getPedidos(req, res) {
+  const where = {};
+  if (req.query.ativos === "1") where.Status = ativos;
+  if (req.path === "/pedidos/mesa") where.Mesa = positiveInt(req.query.Mesa, 6);
+  if (req.path === "/pedidos/CEP") where.CEP = field(req.query.CEP, 8, "CEP");
+  if (req.path === "/pedidos/delivery") where.tipo_pedido = "delivery";
+  if (req.path === "/pedidos/data") {
+    const [inicio, fim] = intervalo(req.body.filtro, req.body.data);
+    where.data_criacao = { [Op.gte]: inicio, [Op.lt]: fim };
+  }
+  const pedidos = await Pedidos.findAll({
+    where,
+    include: ["itens"],
+    attributes: { exclude: ["referencia"] },
+    order: [["ID", "DESC"]],
+  });
+  res.json({ pedidos });
+}
 
-        const today = moment().tz(timeZone).startOf("day");
-        const startOfWeek = moment().tz(timeZone).startOf("week");
-        const startOfMonth = moment().tz(timeZone).startOf("month");
+export async function updatePedidos(req, res) {
+  const id = positiveInt(req.params.id);
+  const { Status } = req.body;
+  await database.transaction(async (transaction) => {
+    const pedido = await Pedidos.findByPk(id, { transaction, lock: true });
+    requireThat(pedido, "Pedido não encontrado.", 404);
+    requireThat(
+      ativos.includes(pedido.Status) &&
+        (Status === "entregue" ||
+          Status === "cancelado" ||
+          (Status === "pronto para entrega" && pedido.Status === "em preparação")),
+      "Mudança de status inválida.",
+      409,
+    );
+    requireThat(
+      Status !== "cancelado" || !pedido.referencia,
+      "Confira o estorno no Mercado Pago antes de cancelar um pedido pago.",
+      409,
+    );
+    await pedido.update({ Status, id_funcionario: req.funcionario.id }, { transaction });
+  });
+  res.sendStatus(204);
+}
 
-        if (filtro === "hoje") {
-            whereCondition.data_criacao = {
-                [Op.gte]: today.toDate(),
-                [Op.lt]: today.clone().add(1, "day").toDate(),
-            };
-        } else if (filtro === "semana") {
-            whereCondition.data_criacao = {
-                [Op.gte]: startOfWeek.toDate(),
-                [Op.lt]: startOfWeek.clone().add(7, "days").toDate(),
-            };
-        } else if (filtro === "mes") {
-            whereCondition.data_criacao = {
-                [Op.gte]: startOfMonth.toDate(),
-                [Op.lt]: startOfMonth.clone().add(1, "month").toDate(),
-            };
-        } else if (filtro === "data_especifica" && data) {
-            const specificDate = moment(data).tz(timeZone).startOf("day");
-            whereCondition.data_criacao = {
-                [Op.gte]: specificDate.toDate(),
-                [Op.lt]: specificDate.clone().add(1, "day").toDate(),
-            };
-        } else {
-            console.error("Filtro inválido ou data não fornecida."); // Log de erro
-            return res.status(400).json({ error: "Filtro inválido ou data não fornecida." });
-        }
-
-        const pedidos = await Pedidos.findAll({
-            where: whereCondition,
-            include: [
-                {
-                    model: ItemPedido,
-                    as: "itens", // Certifique-se de que o alias está correto
-                },
-            ],
-        });
-        return res.status(200).json({ pedidos });
-    } catch (error) {
-        console.error("Erro ao buscar pedidos por data:", error);
-        return res.status(500).json({ error: "Erro no servidor." });
-    }
-};
-
-export const getPedidosDelivery = async (req, res) => {
-    try {
-        console.log("Recebendo requisição para pedidos delivery"); // Log de entrada
-        const pedidos = await Pedidos.findAll({
-            where: { tipo_pedido: "delivery" },
-            include: [
-                {
-                    model: ItemPedido,
-                    as: "itens", // Ensure alias matches the model definition
-                },
-            ],
-        });
-        console.log("Pedidos delivery encontrados:", pedidos); // Log dos pedidos encontrados
-        return res.status(200).json({ pedidos });
-    } catch (error) {
-        console.error("Erro ao buscar pedidos delivery:", error);
-        return res.status(500).json({ error: "Erro no servidor." });
-    }
-};
-
-export const deletePedidos = async (req, res) => {
-    try {
-        const { id } = req.body; // Use query parameters
-        const pedido = await Pedidos.destroy({ where: { id } });
-        if (pedido) {
-            return res.status(200).json({ message: "Pedido deletado com sucesso." });
-        } else {
-            return res.status(404).json({ error: "Pedido não encontrado." });
-        }
-    } catch (error) {
-        console.error("Erro ao deletar pedido:", error);
-        return res.status(500).json({ error: "Erro no servidor." });
-    }
-};
-// UPDATE PEDIDOS
-
-// Get vendo Mesa & CEP para comanda
-// Get vendo por Data_Criação, com varios filtros(hoje, semana, mes, data especifica)
+export async function deletePedidos(req, res) {
+  const ID = positiveInt(req.body.id);
+  requireThat(
+    await Pedidos.destroy({ where: { ID, Status: "cancelado", referencia: null } }),
+    "Somente pedidos cancelados sem pagamento online podem ser excluídos.",
+    409,
+  );
+  res.sendStatus(204);
+}

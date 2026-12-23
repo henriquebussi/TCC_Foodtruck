@@ -101,3 +101,65 @@ body {
         font-size: 25px;
     }
 }
+.resumo-historico {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    width: min(100%, 900px);
+    margin: 1.5rem auto 0;
+}
+
+.resumo-bloco {
+    background: #222;
+    border: 2px solid #B42625;
+    border-radius: 10px;
+    padding: 1rem;
+    text-align: center;
+}
+
+.resumo-bloco h3 {
+    font-family: 'Belanosima', serif;
+    color: #f2b705;
+    margin-bottom: 0.6rem;
+}
+
+.filtro-status {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin: 1.5rem 0 0;
+}
+
+.filtro-status button {
+    background-color: #B42625;
+    color: white;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    padding: 10px 16px;
+    cursor: pointer;
+    font-family: 'Alata';
+    font-size: 15px;
+}
+
+.filtro-status button.ativo {
+    background-color: rgb(104, 12, 12);
+    border-color: white;
+}
+
+.filtro-status button.exportar {
+    background-color: #f2b705;
+    color: #141c1e;
+}
+
+.filtro-status button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+    .pedido-card {
+        width: 100%;
+        margin: 1.5rem auto;
+    }
+}

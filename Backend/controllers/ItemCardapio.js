@@ -1,131 +1,69 @@
-import ItemCardapio from "../models/ItemCardapio.js";
 import { Op } from "sequelize";
-import moment from "moment-timezone"; 
+import ItemCardapio from "../models/ItemCardapio.js";
+import ItemPedido from "../models/ItemPedido.js";
+import database from "../config/database.js";
+import { field, positiveInt, requireThat } from "../http.js";
 
-const timeZone = "America/Sao_Paulo"; 
+export async function getLanches(req, res) {
+  const where = {};
+  if (req.query.id) where.id = positiveInt(req.query.id);
+  if (req.query.descricao)
+    where.descricao = { [Op.like]: `%${field(req.query.descricao, 100, "descrição")}%` };
+  res.json(await ItemCardapio.findAll({ where, order: [["id", "ASC"]] }));
+}
 
-export const getLanches = async (req, res) => {
-  try {
-    const { id } = req.query;
-    let whereCondition = {};
-    if (id) {
-      whereCondition.ID = id;
-    }
-
-    const itemcardapio = await ItemCardapio.findAll({ where: whereCondition });
-    res.json(itemcardapio);
-  } catch (error) {
-    console.error("Erro ao buscar lanches:", error);
-    res.status(500).json({ error: "Erro ao buscar lanches" });
+function dados(body) {
+  const { disponibilidade, tipo, preco } = body;
+  const imagem = field(body.imagem, 255, "imagem");
+  requireThat(
+    /^https?:\/\/\S+$/i.test(imagem) || (/^\/[\w./-]+$/.test(imagem) && !imagem.startsWith("//")),
+    "Informe a URL ou o caminho da imagem.",
+  );
+  requireThat(
+    ["string", "number"].includes(typeof preco) &&
+      /^\d{1,8}(\.\d{1,2})?$/.test(preco) &&
+      Number(preco) > 0,
+    "Preço inválido.",
+  );
+  for (const [key, value] of Object.entries({ disponibilidade, tipo })) {
+    requireThat(
+      ItemCardapio.rawAttributes[key].values.includes(value),
+      "Categoria ou disponibilidade inválida.",
+    );
   }
-}; 
+  return {
+    nome: field(body.nome, 50, "nome"),
+    descricao: field(body.descricao, 100, "descrição"),
+    imagem,
+    disponibilidade,
+    tipo,
+    preco,
+  };
+}
 
-export const getLanchesByDesc = async (req, res) => {
-  try {
-    const { descricao } = req.query;
-    let whereCondition = {};
-    if (descricao) {
-      whereCondition.descricao = { [Op.like]: `%${descricao}%` };
-    }
-    const itemcardapio = await ItemCardapio.findAll({ where: whereCondition });
-    res.json(itemcardapio);
-  } catch (error) {
-    console.error("Erro ao buscar lanches pela descrição:", error);
-    res.status(500).json({ error: "Erro ao buscar lanches pela descrição" });
-  }
-};
+export async function postLanches(req, res) {
+  const novoLanche = await ItemCardapio.create(dados(req.body));
+  res.status(201).json({ novoLanche });
+}
 
-export const postLanches = async (req, res) => {
-  try {
-    const {
-      nome,
-      descricao,
-      preco,
-      data_entrada,
-      disponibilidade,
-      imagem,
-      tipo,
-    } = req.body;
-    const novoLanche = await ItemCardapio.create({
-      nome,
-      descricao,
-      preco,
-      data_entrada,
-      disponibilidade,
-      imagem,
-      tipo,
-    });
+export async function updateLanches(req, res) {
+  const lanche = await ItemCardapio.findByPk(positiveInt(req.body.id));
+  requireThat(lanche, "Lanche não encontrado.", 404);
+  res.json({ updateLanche: await lanche.update(dados(req.body)) });
+}
 
-    
-    const formattedLanche = {
-          ...novoLanche.toJSON(),
-          data_entrada: moment(novoLanche.data_entrada).tz(timeZone).format("YYYY-MM-DD HH:mm:ss"),
-    };
-    
-
-    res
-      .status(201)
-      .json({ message: "Lanche adicionado com sucesso", novoLanche: formattedLanche });
-  } catch (error) {
-    console.error("Erro ao adicionar lanche:", error);
-    res.status(500).json({ error: "Erro ao adicionar lanche" });
-  }
-};
-
-export const updateLanches = async (req, res) => {
-  try {
-    const {
-      nome_original,
-      nome,
-      descricao,
-      preco,
-      data_entrada,
-      disponibilidade,
-      imagem,
-      tipo,
-    } = req.body;
-
-    const lanche = await ItemCardapio.findOne({
-      where: { nome: nome_original },
-    });
-    if (!lanche) {
-      return res.status(404).json({ message: "Lanche não encontrado" });
-    }
-
-    const updateLanche = await lanche.update({
-      nome,
-      descricao,
-      preco,
-      data_entrada,
-      disponibilidade,
-      imagem,
-      tipo,
-    });
-
-    const formattedLanche = {
-      ...updateLanche.toJSON(),
-      data_entrada: moment(updateLanche.data_entrada).tz(timeZone).format("YYYY-MM-DD HH:mm:ss"),
-};
-
-
-    res.json({ message: "Lanche atualizado com sucesso", updateLanche: formattedLanche });
-  } catch (error) {
-    console.error("Erro ao atualizar lanche:", error);
-    res.status(500).json({ error: "Erro ao atualizar lanche" });
-  }
-}; 
-
-export const deleteLanches = async (req, res) => {
-  try {
-    const { id } = req.body;
-    const lanche = await ItemCardapio.findByPk(id);
-    if (!lanche) {
-      return res.status(404).json({ message: "Lanche não encontrado" });
-    }
-    await lanche.destroy();
-    res.json({ message: "Lanche deletado com sucesso" });
-  } catch (error) {
-    console.error("Erro ao deletar lanche:", error);
-    res.status(500).json({ error: "Erro ao deletar lanche" });
-  }
-}; 
+export async function deleteLanches(req, res) {
+  const id = positiveInt(req.body.id);
+  await database.transaction(async (transaction) => {
+    const lanche = await ItemCardapio.findByPk(id, { transaction, lock: true });
+    requireThat(lanche, "Lanche não encontrado.", 404);
+    const usado = await ItemPedido.findOne({ where: { id_item_do_cardapio: id }, transaction });
+    requireThat(
+      !usado,
+      "Este item tem pedidos. Marque-o como indisponível para preservar o histórico.",
+      409,
+    );
+    await lanche.destroy({ transaction });
+  });
+  res.sendStatus(204);
+}

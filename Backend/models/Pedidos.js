@@ -1,10 +1,7 @@
 import database from "../config/database.js";
 import sequelize from "sequelize";
 import ListaFuncionarios from "./ListaFuncionarios.js";
-import moment from "moment-timezone"; // Importa moment-timezone
 import ItemPedido from "./ItemPedido.js"; // Importa ItemPedido
-
-const timeZone = "America/Sao_Paulo"; // Fuso horário de São Paulo
 
 const Pedidos = database.define(
   "Pedidos",
@@ -13,8 +10,8 @@ const Pedidos = database.define(
     id_funcionario: {
       type: sequelize.INTEGER,
       allowNull: true,
-      defaultValue: 0,
-      references: { model: ListaFuncionarios, key: "ID" },
+      defaultValue: null,
+      references: { model: ListaFuncionarios, key: "id" },
       onDelete: "SET NULL",
     },
     tipo_pedido: {
@@ -26,12 +23,20 @@ const Pedidos = database.define(
     CEP: { type: sequelize.STRING(8), allowNull: true },
     Numero: { type: sequelize.INTEGER(10), allowNull: true },
     Complemento: { type: sequelize.STRING(50), allowNull: true },
+    telefone: { type: sequelize.STRING(20), allowNull: true },
+    retirada: { type: sequelize.BOOLEAN, allowNull: false, defaultValue: false },
+    troco_para: { type: sequelize.DECIMAL(10, 2), allowNull: true },
+    rua: sequelize.STRING(120),
+    bairro: sequelize.STRING(80),
+    cidade: sequelize.STRING(80),
+    referencia: { type: sequelize.STRING(36), unique: true, allowNull: true },
     Status: {
       type: sequelize.ENUM(
         "em preparação",
         "pronto para entrega",
         "entregue",
-        "cancelado"
+        "cancelado",
+        "aguardando pagamento",
       ),
       allowNull: false,
     },
@@ -53,16 +58,13 @@ const Pedidos = database.define(
     createdAt: "data_criacao",
     updatedAt: false,
     hooks: {
-      beforeCreate: (pedido) => {
-        pedido.data_criacao = new Date(); // Usa Date diretamente
-      },
       beforeUpdate: (pedido) => {
         if (pedido.changed("Status") && pedido.Status === "entregue") {
           pedido.data_entrega = new Date(); // Usa Date diretamente
         }
       },
     },
-  }
+  },
 );
 
 Pedidos.belongsTo(ListaFuncionarios, {

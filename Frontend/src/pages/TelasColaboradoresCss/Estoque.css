@@ -227,3 +227,39 @@ html {
   transform: translateY(-3px);
   background-color: #d32f2f;
 }
+.estoque-resumo {
+  width: min(92vw, 800px);
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  border: 2px solid #b42625;
+  border-radius: 12px;
+  background: #141c1e;
+  color: #fff;
+  text-align: center;
+}
+
+.card-container.card-critico {
+  border-color: #b42625;
+}
+
+.selos-estoque {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.selo-estoque {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #f2b705;
+  color: #141c1e;
+  font-size: 0.85rem;
+  font-weight: bold;
+}
+
+.selo-estoque.vencido,
+.selo-estoque.zerado {
+  background: #b42625;
+  color: #fff;
+}

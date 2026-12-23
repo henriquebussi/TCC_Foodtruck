@@ -1,24 +1,9 @@
-import express from 'express';
-import database from './config/database.js';
-import routes from './routes/routes.js';
-import cors from 'cors';
+import app from "./app.js";
+import { initialize } from "./schema.js";
 
-
-const app = express();
-app.use(cors());
-app.use(express.json());
-app.use(routes);
-
-
-
-app.get('/', (req, res) => {
-    res.json({ message: 'Backend: FUNCIONANDO' });
-  });
-  
-
-if (process.env.VERCEL !== '1') {
-  await database.sync();
-  app.listen(3001, () => console.log('servidor rodando na porta 3001'));
+if (process.env.VERCEL !== "1") {
+  await initialize();
+  const port = process.env.PORT || 3001;
+  app.listen(port, () => console.log("API disponível na porta " + port));
 }
-
 export default app;

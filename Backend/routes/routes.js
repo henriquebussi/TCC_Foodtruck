@@ -1,72 +1,54 @@
 import express from "express";
-import {
-  postLanches,
-  getLanches,
-  getLanchesByDesc,
-  updateLanches,
-  deleteLanches,
-} from "../controllers/ItemCardapio.js";
+import { postLanches, getLanches, updateLanches, deleteLanches } from "../controllers/ItemCardapio.js";
 import {
   postLogin,
   postCadastro,
   deleteLogin,
+  listarTodosFuncionarios,
+  updateUsuario,
 } from "../controllers/ListaFuncionarios.js";
-import {
-  postItemPedido,
-  deleteItemPedido,
-  getItemPedidoByPedido,
-} from "../controllers/ItemPedido.js";
-import {
-  postPedidos,
-  getPedidosByCEP,
-  getPedidosByMesa,
-  getPedidos,
-  getPedidosByDate,
-  deletePedidos,
-  getPedidosDelivery, // Import the new controller
-} from "../controllers/Pedidos.js";
-import { pagamentoPix, pagamentoCartao } from "../controllers/Pagamento.js";
-import { MercadoPagoConfig, Payment } from "mercadopago";
-import {
-  postEstoque,
-  getEstoque,
-  updateEstoque,
-  deleteEstoque
-} from "../controllers/Estoque.js";
+import { postItemPedido, deleteItemPedido, getItemPedidoByPedido } from "../controllers/ItemPedido.js";
+import { postPedidos, getPedidos, updatePedidos, deletePedidos } from "../controllers/Pedidos.js";
+import { online, webhookMercadoPago, verificarStatusPagamento } from "../controllers/Pagamento.js";
+import { postEstoque, getEstoque, updateEstoque, deleteEstoque } from "../controllers/Estoque.js";
+import { administrador, verificarToken } from "../middleware/Middleware.js";
+import { handle } from "../http.js";
 
-const routes = express.Router();
+const routes = express.Router({ caseSensitive: true, strict: true });
 
-routes.post("/lanches", postLanches);
-routes.get("/lanches", getLanches);
-routes.get("/lanches/descricao", getLanchesByDesc);
-routes.put("/lanches/update", updateLanches);
-routes.delete("/lanches/delete", deleteLanches);
+routes.get("/", (req, res) => res.json({ message: "Sanctus Panis" }));
+routes.get(["/lanches", "/lanches/descricao"], handle(getLanches));
+routes.post("/login", handle(postLogin));
+routes.get("/pagamento", (req, res) => res.json({ online: online() }));
+routes.get("/pagamento/status/:referencia", handle(verificarStatusPagamento));
+routes.post("/webhook/mercadopago", handle(webhookMercadoPago));
+routes.post(
+  "/pedidos",
+  (req, res, next) =>
+    req.body.tipo_pedido === "comer no local" ? verificarToken(req, res, next) : next(),
+  handle(postPedidos),
+);
 
-routes.post("/login", postLogin);
-routes.post("/cadastro", postCadastro);
-routes.delete("/delete/usuario", deleteLogin);
+routes.use(verificarToken);
+routes.post("/itempedido", handle(postItemPedido));
+routes.delete("/delete/itempedido", handle(deleteItemPedido));
+routes.get("/itempedido", handle(getItemPedidoByPedido));
+routes.get(["/pedidos", "/pedidos/CEP", "/pedidos/mesa", "/pedidos/delivery"], handle(getPedidos));
+routes.post("/pedidos/data", handle(getPedidos));
+routes.patch("/pedidos/:id/status", handle(updatePedidos));
+routes.post("/estoque", handle(postEstoque));
+routes.get("/estoque", handle(getEstoque));
+routes.put("/estoque/update", handle(updateEstoque));
+routes.delete("/estoque/delete", handle(deleteEstoque));
 
-// ITENS PEDIDOS
-routes.post("/itempedido", postItemPedido);
-routes.delete("/delete/itempedido", deleteItemPedido);
-routes.get("/itempedido", getItemPedidoByPedido);
-
-routes.post("/pedidos", postPedidos);
-routes.get("/pedidos", getPedidos);
-routes.get("/pedidos/CEP", getPedidosByCEP); // Handles ?CEP= query
-routes.get("/pedidos/mesa", getPedidosByMesa); // Handles ?Mesa= query
-routes.post("/pedidos/data", getPedidosByDate); // Handles ?filtro= and ?data= query
-routes.delete("/pedidos/delete", deletePedidos); // Handles ?id= query
-routes.get("/pedidos/delivery", getPedidosDelivery); // Add the new route
-
-// Adicione essas rotas junto com as outras:
-routes.post("/pagamento/pix", pagamentoPix);
-routes.post("/pagamento/cartao", pagamentoCartao);
-
-// ROTAS PARA ESTOQUE
-routes.post("/estoque", postEstoque);
-routes.get("/estoque", getEstoque);
-routes.put("/estoque/update", updateEstoque);
-routes.delete("/estoque/delete", deleteEstoque);
+routes.use(administrador);
+routes.post("/lanches", handle(postLanches));
+routes.put("/lanches/update", handle(updateLanches));
+routes.delete("/lanches/delete", handle(deleteLanches));
+routes.post("/cadastro", handle(postCadastro));
+routes.get("/usuarios", handle(listarTodosFuncionarios));
+routes.put("/usuarios/update", handle(updateUsuario));
+routes.delete("/delete/usuario", handle(deleteLogin));
+routes.delete("/pedidos/delete", handle(deletePedidos));
 
 export default routes;

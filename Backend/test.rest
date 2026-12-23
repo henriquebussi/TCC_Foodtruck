@@ -1,208 +1,74 @@
-### FUNCIONARIO
-POST http://localhost:3001/cadastro
+@api = http://localhost:3001/api
+@senha = {{$dotenv DEMO_PASSWORD}}
+
+### Cardápio público
+# @name cardapio
+GET {{api}}/lanches
+
+### Login após npm run db:seed
+# @name login
+POST {{api}}/login
 Content-Type: application/json
 
 {
-  "nome": "Mateus Silverio",
-  "email": "admin123",
-  "senha": "admin123"
+  "email": "admin@foodtruck.test",
+  "senha": "{{senha}}"
 }
 
+### Equipe
+GET {{api}}/usuarios
+Authorization: Bearer {{login.response.body.token}}
 
-###
-POST http://localhost:3001/login
+### Estoque
+GET {{api}}/estoque
+Authorization: Bearer {{login.response.body.token}}
+
+### Criar delivery com preço calculado pelo servidor
+POST {{api}}/pedidos
 Content-Type: application/json
 
 {
-  "email": "admin123",
-  "senha": "admin123"
-}
-
-
-### VER CARDAPIO
-GET http://localhost:3001/lanches
-
-### CRIAR PEDIDO
-POST http://localhost:3001/pedidos
-Content-Type: application/json
-
-{
-  "id_funcionario": 1,
   "tipo_pedido": "delivery",
-  "nome_cliente": "Jar Bolsonaro",
-  "Mesa": null,
-  "CEP": 12345678,
-  "Status": "em preparação",
-  "tipo_pagamento": "cartao"
+  "tipo_pagamento": "Dinheiro",
+  "nome_cliente": "Cliente de teste",
+  "telefone": "(47) 98833-6030",
+  "troco_para": "50,00",
+  "CEP": "89270000",
+  "rua": "Rua das Flores",
+  "Numero": 123,
+  "cidade": "Guaramirim",
+  "bairro": "Centro",
+  "itens": [
+    { "id_item_do_cardapio": {{cardapio.response.body.$[0].id}}, "quantidade": 2, "observacao": "Sem cebola" }
+  ]
 }
 
-### ADICIONAR ITEM AO PEDIDO
-POST http://localhost:3001/itempedido
+### Comandas ativas
+GET {{api}}/pedidos?ativos=1
+Authorization: Bearer {{login.response.body.token}}
+
+### Pedidos da mesa
+GET {{api}}/pedidos/mesa?Mesa=2
+Authorization: Bearer {{login.response.body.token}}
+
+### Histórico
+POST {{api}}/pedidos/data
+Authorization: Bearer {{login.response.body.token}}
+Content-Type: application/json
+
+{ "filtro": "semana" }
+
+### Criar pedido para retirada no balcão
+POST {{api}}/pedidos
 Content-Type: application/json
 
 {
-  "id_pedido": 1,
-  "id_item_do_cardapio": 1,
-  "quantidade": 50,
-  "observacao": "sem salda e dois hamburgueres"
+  "tipo_pedido": "delivery",
+  "retirada": true,
+  "tipo_pagamento": "Dinheiro",
+  "nome_cliente": "Cliente de teste",
+  "telefone": "47988336030",
+  "itens": [
+    { "id_item_do_cardapio": {{cardapio.response.body.$[0].id}}, "quantidade": 1 }
+  ]
 }
-
-### CONFIRMAR ITENS DO PEDIDO
-GET http://localhost:3001/itempedido
-Content-Type: application/json
-
-{
-  "id_pedido": 6
-}
-
-### CONFIRMAR O PEDIDO
-GET http://localhost:3001/pedidos
-
-
-
-
-###
-POST http://localhost:3001/lanches
-Content-Type: application/json
-
-{
-  "nome": "Quarteirão",
-  "descricao": "Dois hambúrgueres com cheddar, cebola, picles, ketchup e mostarda no pão com gergelim.",
-  "preco": 32.99,
-  "disponibilidade": "disponível",
-  "imagem": "https://cache-mcd-middleware.mcdonaldscupones.com/media/image/product$kNXwNgUf/200/200/original?country=br",
-  "tipo": "hamburguer"
-}
-
-###
-PUT http://localhost:3001/lanches/update
-Content-Type: application/json
-
-{
-  "nome_original": "Cachorro Quente de Bacon",
-  "nome": "Cachorro Quente de Bacon",
-  "preco": 25.00,
-  "disponibilidade": "disponível",
-  "tipo": "hotdog"
-}
-
-
-###
-DELETE http://localhost:3001/lanches/delete
-Content-Type: application/json
-
-{
-  "id": 5
-}
-
-
-###
-GET http://localhost:3001/pedidos/CEP
-Content-Type: application/json
-
-{
-  "CEP": "12366940"
-}
-
-
-###
-POST http://localhost:3001/itempedido
-Content-Type: application/json
-
-{
-  "id_pedido": 6,
-  "id_item_do_cardapio": 5,
-  "quantidade": 1,
-  "observacao": "Sem haburguer"
-}
-
-###
-GET http://localhost:3001/itempedido
-Content-Type: application/json
-
-{
-  "id_pedido": 6
-}
-
-###
-DELETE http://localhost:3001/delete/itempedido
-Content-Type: application/json
-
-{
-  "id": 6
-}
-
-#####
-
-
-GET http://localhost:3001/lanches/descricao
-Content-Type: application/json
-
-{
-  "descricao": "Hamburguer"
-}
-
-#####
-POST http://localhost:3001/pedidos/data
-Content-Type: application/json
-
-{
-  "filtro": "data_especifica", 
-  "data": "2025-04-23"
-}
-
-#####
-DELETE http://localhost:3001/pedidos/delete
-Content-Type: application/json
-
-{
-  "id": 7
-  
-}
-
-#####
-post http://localhost:3001/estoque
-Content-Type: application/json
-
-{
-"nome":, 
-"quantidade",
- "data_entrada", 
- "disponibilidade"
-
-}
-
-### CRIAR ITEM NO ESTOQUE
-POST http://localhost:3001/estoque
-Content-Type: application/json
-
-{
-  "nome": "Tomate",
-  "quantidade": 50,
-  "data_entrada": "2023-10-01",
-  "disponibilidade": "disponível"
-}
-
-### ATUALIZAR ITEM NO ESTOQUE
-PUT http://localhost:3001/estoque/update
-Content-Type: application/json
-
-{
-  "id": 2,
-  "nome": "Tomate Atualizado",
-  "quantidade": 100,
-  "data_entrada": "2023-10-05",
-  "disponibilidade": "disponível"
-}
-
-### DELETAR ITEM DO ESTOQUE
-DELETE http://localhost:3001/estoque/delete
-Content-Type: application/json
-
-{
-  "id": 1
-}
-
-### OBTER TODOS OS ITENS DO ESTOQUE
-GET http://localhost:3001/estoque
-

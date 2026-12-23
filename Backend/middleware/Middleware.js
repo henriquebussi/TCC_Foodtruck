@@ -1,49 +1,30 @@
-import jwt from 'jsonwebtoken';
-import Funcionario from '../models/ListaFuncionarios.js';
+import jwt from "jsonwebtoken";
+import Funcionario from "../models/ListaFuncionarios.js";
+import { handle, requireThat } from "../http.js";
 
-const JWT_SECRET = process.env.JWT_SECRET || 'pneumoultramicroscopicossilicovulcanoconiótico'; // Use uma chave forte em produção
-
-export const verificarToken = async (req, res, next) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
-
-  if (!token && req.cookies.token) {
-    token = req.cookies.token;
+export function jwtSecret() {
+  requireThat(process.env.JWT_SECRET, "Autenticação não configurada.", 503);
+  return process.env.JWT_SECRET;
 }
 
-  if (!token) {
-    return res.status(401).json({ error: 'Acesso negado. Nenhum token fornecido.' });
-  }
-
+export const verificarToken = handle(async (req, res, next) => {
+  const token = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
+  requireThat(token, "Faça login para continuar.", 401);
+  const secret = jwtSecret();
+  let payload;
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    
-    const funcionario = await Funcionario.findByPk(decoded.id);
-
-    if (!funcionario) {
-      return res.status(401).json({ error: 'Acesso negado. Usuário não encontrado.' });
-    }
-
-    req.funcionario = funcionario; // Disponibiliza o objeto do funcionário na requisição
-    next();
-  } catch (error) {
-    console.error('Erro ao verificar token:', error);
-    return res.status(403).json({ error: 'Token inválido.' });
+    payload = jwt.verify(token, secret, { algorithms: ["HS256"] });
+  } catch {
+    return res.status(401).json({ error: "Sessão inválida ou expirada." });
   }
-};
+  const user = await Funcionario.findByPk(payload.id, { attributes: { exclude: ["senha"] } });
+  requireThat(user, "Usuário não encontrado.", 401);
+  requireThat(["Administrador", "Funcionario"].includes(user.tipo_funcionario), "Acesso negado.", 403);
+  req.funcionario = user;
+  next();
+});
 
-
-export const verificarPapelUsuario = (papeisPermitidos) => {
-  return (req, res, next) => {
-      if (!req.funcionario) {
-          return res.status(401).send('Não autenticado');
-      }
-
-      if (!papeisPermitidos.includes(req.funcionario.tipoUsuario)) {
-          console.log(req.funcionario.tipoUsuario)
-          return res.status(403).send('Acesso negado');
-      }
-
-      next();
-  };
-};
+export function administrador(req, res, next) {
+  requireThat(req.funcionario.tipo_funcionario === "Administrador", "Acesso negado.", 403);
+  next();
+}

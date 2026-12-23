@@ -23,10 +23,10 @@ const ItemPedido = database.define(
       type: sequelize.INTEGER,
       allowNull: false,
       references: {
-        model: "item_cardapio", // Corrigir para o nome correto da tabela
+        model: "item_cardapio",
         key: "id",
       },
-      onDelete: "CASCADE",
+      onDelete: "RESTRICT",
     },
     quantidade: {
       type: sequelize.INTEGER,
@@ -48,7 +48,7 @@ const ItemPedido = database.define(
   {
     tableName: "item_pedido",
     timestamps: false,
-  }
+  },
 );
 
 export default ItemPedido;

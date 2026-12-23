@@ -1,22 +1,20 @@
-import React, { useState, useEffect } from "react";
-import {
-  postLanches,
-  getLanches,
-  updateLanches,
-  deleteLanches,
-} from "../../Services/api.js";
+import { preco, categorias } from "../../Services/formatacao";
+import { useState, useEffect } from "react";
+import { postLanches, getLanches, updateLanches, deleteLanches } from "../../Services/api.js";
 import "../TelasSuperAdmCss/AddLanche.css";
-import Navbar from '../../components/NavBar/navbar.jsx';
+import Navbar from "../../components/NavBar/navbar.jsx";
+
+const inicial = {
+  nome: "",
+  descricao: "",
+  preco: "",
+  disponibilidade: "disponível",
+  imagem: "",
+  tipo: "hamburguer",
+};
 
 function AddLanche() {
-  const [formData, setFormData] = useState({
-    nome: "",
-    descricao: "",
-    preco: "",
-    disponibilidade: "disponível",
-    imagem: "",
-    tipo: "hamburguer",
-  });
+  const [formData, setFormData] = useState(inicial);
 
   const [mensagem, setMensagem] = useState("");
   const [lanches, setLanches] = useState([]);
@@ -29,65 +27,29 @@ function AddLanche() {
         const response = await getLanches();
         setLanches(response);
       } catch (error) {
-        console.error("Erro ao buscar lanches:", error);
+        setMensagem(error.response?.data?.error || "Erro ao carregar a lista.");
       }
     };
 
     fetchLanches();
   }, []);
 
-  const handleChange = (e) => {
-    const { id, value } = e.target;
-
-    if (id === "preco") {
-      const formattedValue = value
-        .replace(/[^0-9,]/g, "")
-        .replace(/(,.*?),/g, "$1");
-      setFormData({ ...formData, [id]: formattedValue });
-    } else if (id === "nome" && value.length <= 50) {
-      setFormData({ ...formData, [id]: value }); // Limite de 50 caracteres para nome
-    } else if (id === "descricao" && value.length <= 100) {
-      setFormData({ ...formData, [id]: value }); // Limite de 100 caracteres para descrição
-    } else if (id === "imagem" && value.length <= 255) {
-      setFormData({ ...formData, [id]: value }); // Limite de 255 caracteres para URL da imagem
-    } else {
-      setFormData({ ...formData, [id]: value });
-    }
+  const handleChange = ({ target: { id, value } }) => {
+    setFormData((prev) => ({ ...prev, [id]: value }));
   };
 
-  const handleBlur = () => {
-    if (formData.preco) {
-      const precoFormatado = parseFloat(formData.preco.replace(",", "."))
-        .toFixed(2)
-        .replace(".", ",");
-      setFormData({ ...formData, preco: precoFormatado });
-    }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const formDataComPonto = {
-      ...formData,
-      preco: formData.preco.replace(",", "."),
-    };
-
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     try {
-      const response = await postLanches(formDataComPonto);
-      setMensagem("Lanche adicionado com sucesso!");
-      console.log("Resposta da API:", response);
-      setFormData({
-        nome: "",
-        descricao: "",
-        preco: "",
-        disponibilidade: "disponível",
-        imagem: "",
-        tipo: "hamburguer",
-      });
-      const updatedLanches = await getLanches();
-      setLanches(updatedLanches);
+      const dados = { ...formData, preco: formData.preco.trim().replace(",", ".") };
+      if (editando) await updateLanches({ ...dados, id: editando.id });
+      else await postLanches(dados);
+      setMensagem("Cadastro salvo com sucesso!");
+      setEditando(null);
+      setFormData(inicial);
+      setLanches(await getLanches());
     } catch (error) {
-      console.error("Erro ao adicionar lanche:", error);
-      setMensagem("Erro ao adicionar lanche. Tente novamente.");
+      setMensagem(error.response?.data?.error || "Erro ao salvar o cadastro.");
     }
   };
 
@@ -116,36 +78,21 @@ function AddLanche() {
     }
   };
 
-  const handleUpdate = async () => {
-    const formDataComPonto = {
-      ...formData,
-      preco: formData.preco.replace(",", "."),
-      nome_original: editando.nome,
-    };
-
-    try {
-      const response = await updateLanches(formDataComPonto);
-      setMensagem("Lanche atualizado com sucesso!");
-      console.log("Resposta da API:", response);
-      setEditando(null); // Finaliza a edição
-      const updatedLanches = await getLanches();
-      setLanches(updatedLanches);
-    } catch (error) {
-      console.error("Erro ao atualizar lanche:", error);
-      setMensagem("Erro ao atualizar lanche. Tente novamente.");
-    }
-  };
-
   const handleDelete = async (id) => {
     try {
       await deleteLanches(id);
       setMensagem("Lanche deletado com sucesso!");
       const updatedLanches = await getLanches();
       setLanches(updatedLanches);
-      setConfirmandoExclusao(null);
+      if (editando?.id === id) {
+        setEditando(null);
+        setFormData(inicial);
+      }
     } catch (error) {
       console.error("Erro ao deletar lanche:", error);
-      setMensagem("Erro ao deletar lanche. Tente novamente.");
+      setMensagem(error.response?.data?.error || "Erro ao deletar lanche. Tente novamente.");
+    } finally {
+      setConfirmandoExclusao(null);
     }
   };
 
@@ -175,19 +122,12 @@ function AddLanche() {
                 <tr key={lanche.id}>
                   <td>{lanche.nome}</td>
                   <td>{lanche.descricao}</td>
-                  <td>
-                    R$ {parseFloat(lanche.preco).toFixed(2).replace(".", ",")}
-                  </td>
+                  <td>{preco(lanche.preco)}</td>
                   <td>{lanche.disponibilidade}</td>
-                  <td>{lanche.tipo}</td>
+                  <td>{categorias[lanche.tipo]}</td>
                   <td>
-                    <button
-                      className="btn-edit-lanche"
-                      onClick={() => handleEdit(lanche)}
-                    >
-                      {editando && editando.id === lanche.id
-                        ? "Cancelar"
-                        : "Editar"}
+                    <button className="btn-edit-lanche" onClick={() => handleEdit(lanche)}>
+                      {editando && editando.id === lanche.id ? "Cancelar" : "Editar"}
                     </button>
                     <button
                       className="btn-delete-lanche"
@@ -201,10 +141,7 @@ function AddLanche() {
             </tbody>
           </table>
         </div>
-        <form
-          onSubmit={editando ? handleUpdate : handleSubmit}
-          className="add-lanche-form"
-        >
+        <form onSubmit={handleSubmit} className="add-lanche-form">
           {editando && (
             <div className="form-group">
               <label htmlFor="nomeOriginal" className="form-label">
@@ -257,9 +194,10 @@ function AddLanche() {
               id="preco"
               value={formData.preco}
               onChange={handleChange}
-              onBlur={handleBlur}
+              inputMode="decimal"
+              pattern="[0-9]{1,8}([,.][0-9]{1,2})?"
               required
-              maxLength={10} 
+              maxLength={11}
             />
           </div>
           <div className="form-group">
@@ -275,9 +213,7 @@ function AddLanche() {
             >
               <option value="disponível">Disponível</option>
               <option value="indisponível">Indisponível</option>
-              <option value="temporariamente fora de estoque">
-                Temporariamente Fora de Estoque
-              </option>
+              <option value="temporariamente fora de estoque">Temporariamente Fora de Estoque</option>
             </select>
           </div>
           <div className="form-group">
@@ -322,16 +258,10 @@ function AddLanche() {
         <div className="popup-modal">
           <div className="popup-content">
             <h2>Tem certeza que deseja excluir este lanche?</h2>
-            <button
-              onClick={() => handleDelete(confirmandoExclusao)}
-              className="btn-confirm-delete"
-            >
+            <button onClick={() => handleDelete(confirmandoExclusao)} className="btn-confirm-delete">
               Sim
             </button>
-            <button
-              onClick={() => setConfirmandoExclusao(null)}
-              className="btn-cancel-delete"
-            >
+            <button onClick={() => setConfirmandoExclusao(null)} className="btn-cancel-delete">
               Não
             </button>
           </div>
